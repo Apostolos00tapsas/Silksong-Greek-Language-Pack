@@ -39,7 +39,7 @@ foreach ($package in $packageDirs) {
         foreach ($required in @("winhttp.dll", "doorstop_config.ini", "BepInEx\core\BepInEx.dll")) {
             if (-not (Test-Path -LiteralPath (Join-Path $packRoot $required) -PathType Leaf)) { throw "Required loader file missing from $($package.Name): $required" }
         }
-        foreach ($item in @(Get-ChildItem -LiteralPath $packRoot -File -Recurse -Force)) {
+        foreach ($item in @(Get-ChildItem -LiteralPath $packRoot -File -Recurse -Force | Where-Object Extension -ne ".pdb")) {
             $relative = Get-RelativePathCompat $packRoot $item.FullName
             if ($relative -notmatch '^(BepInEx[\\/]|winhttp\.dll$|doorstop_config\.ini$|\.doorstop_version$)') { continue }
             $target = Join-Path (Join-Path $PayloadDirectory "_loader") $relative
@@ -51,7 +51,7 @@ foreach ($package in $packageDirs) {
 
     $bepInExRoot = Join-Path $package.FullName "BepInEx"
     if (Test-Path -LiteralPath $bepInExRoot -PathType Container) {
-        $items = @(Get-ChildItem -LiteralPath $bepInExRoot -File -Recurse -Force)
+        $items = @(Get-ChildItem -LiteralPath $bepInExRoot -File -Recurse -Force | Where-Object Extension -ne ".pdb")
         foreach ($item in $items) {
             $relative = Get-RelativePathCompat $package.FullName $item.FullName
             $target = Join-Path $PayloadDirectory $relative
@@ -68,7 +68,7 @@ foreach ($package in $packageDirs) {
     foreach ($layout in @("plugins","patchers","core","config")) {
         $layoutRoot = Join-Path $package.FullName $layout
         if (-not (Test-Path -LiteralPath $layoutRoot -PathType Container)) { continue }
-        $layoutItems = @(Get-ChildItem -LiteralPath $layoutRoot -File -Recurse -Force)
+        $layoutItems = @(Get-ChildItem -LiteralPath $layoutRoot -File -Recurse -Force | Where-Object Extension -ne ".pdb")
         foreach ($item in $layoutItems) {
             $relative = Get-RelativePathCompat $layoutRoot $item.FullName
             switch ($layout) {
