@@ -61,7 +61,7 @@ if (-not $iscc) { throw "Inno Setup 6 compiler (ISCC.exe) not found. Install Inn
 $iss = Join-Path $repoRoot "installer\inno-setup\SilksongGreek.iss"
 & $iscc "/Qp" $iss
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE." }
-$installer = Join-Path $repoRoot "dist\Silksong-Greek-Setup-0.1.0.exe"
+$installer = Join-Path $repoRoot "dist\Silksong-Greek-Setup-1.0.0.exe"
 if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "ISCC completed but the expected installer was not created: $installer" }
 Write-Host "Installer built successfully: $installer"
 & (Join-Path $PSScriptRoot "Build-Manager.ps1") -RepositoryRoot $repoRoot -PayloadDirectory $payloadRoot -OutputDirectory (Join-Path $repoRoot "dist")
