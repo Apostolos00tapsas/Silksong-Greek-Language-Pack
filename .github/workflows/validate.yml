@@ -53,6 +53,14 @@ jobs:
         shell: powershell
         run: ./scripts/Test-Stage-ResolvedPackages.ps1
 
+      - name: Upload deployment diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-test-diagnostics
+          path: ${{ runner.temp }}/SGP-Deploy-Test-*.log
+          if-no-files-found: warn
+
       - name: Validate release payload when present
         shell: pwsh
         run: |
