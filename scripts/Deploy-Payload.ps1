@@ -14,8 +14,8 @@ $backupRoot = Join-Path $StateDir "backup"
 function Get-RelativePathCompat([string]$BasePath,[string]$TargetPath) {
     $baseFull = [IO.Path]::GetFullPath($BasePath).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $targetFull = [IO.Path]::GetFullPath($TargetPath)
-    $baseUri = New-Object System.Uri($baseFull)
-    $targetUri = New-Object System.Uri($targetFull)
+    $baseUri = [System.Uri]::new($baseFull)
+    $targetUri = [System.Uri]::new($targetFull)
     return [Uri]::UnescapeDataString($baseUri.MakeRelativeUri($targetUri).ToString()).Replace('/', [IO.Path]::DirectorySeparatorChar)
 }
 
@@ -64,7 +64,7 @@ $loaderPresent = @($loaderMarkers | Where-Object { Test-Path -LiteralPath $_ }).
 $loaderComplete = @($loaderRootFiles | Where-Object { Test-Path -LiteralPath (Join-Path $GameDir $_) }).Count -eq $loaderRootFiles.Count
 if ($loaderPresent -and -not $loaderComplete) { throw "A partial or non-standard BepInEx installation was detected. It will not be overwritten; repair or remove it first." }
 $skipLoaderPayload = $loaderComplete
-$files = @(Get-ChildItem -LiteralPath $PayloadDir -File -Recurse | Sort-Object FullName)
+$files = @(Get-ChildItem -LiteralPath $PayloadDir -File -Recurse -Force | Sort-Object @{Expression={ if ($_.FullName -match '[\\/]_loader[\\/]') { 0 } else { 1 } }}, FullName)
 if ($files.Count -eq 0) { throw "Staged payload is empty." }
 $records = [Collections.Generic.List[object]]::new()
 $directories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
