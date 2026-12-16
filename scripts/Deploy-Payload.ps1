@@ -129,7 +129,7 @@ try {
     Write-Host "Payload installed. Backup manifest: $manifestPath"
 }
 catch {
-    Write-Error "Install failed; attempting rollback. $($_.Exception.Message)"
+    Write-Warning "Install failed; attempting rollback. $($_.Exception.Message)"
     if ($records.Count -gt 0) {
         New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
         [pscustomobject]@{Files=@($records);Directories=@($directories)} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
