@@ -115,7 +115,7 @@ while ($queue.Count -gt 0) {
 
   $resolved[$spec] = [ordered]@{
     package = $spec
-    source = $metadata.package_url
+    source = if ($metadata.package_url) { $metadata.package_url } elseif ($metadata.website_url) { $metadata.website_url } else { "https://thunderstore.io/c/$Community/p/$namespace/$name/$version/" }
     download = $metadata.download_url
     sha256 = $actualHash
   }
