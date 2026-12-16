@@ -163,7 +163,7 @@ begin
       RaiseException('Could not start the deployment script. No payload was installed.');
     if ResultCode <> 0 then
       RaiseException('Installation failed. The deployment script attempted to restore the previous files. Check the installer log for details.');
-    if FileExists(ExpandConstant('{app}\\.SilksongGreek\\state\\language-selection-pending.txt')) then
+    if FileExists(ExpandConstant('{app}\.SilksongGreek\state\language-selection-pending.txt')) then
       MsgBox('The installer could not identify an existing Silksong save profile or active Steam account. Start Steam and run this installer again to set Greek automatically, or select EL once from the in-game language menu.', mbInformation, MB_OK);
   end;
 end;
@@ -183,6 +183,6 @@ begin
     if not Exec(PowerShell, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
       RaiseException('Could not start restore. Uninstallation has been stopped to protect the existing game files.');
     if ResultCode <> 0 then
-      RaiseException('Restore failed. Uninstallation has been stopped; your backup files remain in .SilksongGreek\\state.');
+      RaiseException('Restore failed. Uninstallation has been stopped; your backup files remain in .SilksongGreek\state.');
   end;
 end;
