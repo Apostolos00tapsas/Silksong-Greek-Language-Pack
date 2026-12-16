@@ -33,6 +33,19 @@ try {
     Assert ((Get-Content (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Raw).Trim() -eq $fontConfig.Trim()) "CustomFont config was not restored exactly."
     Assert ((Get-Content (Join-Path $game "BepInEx\config\BepInEx.cfg") -Raw).Trim() -eq $bepConfig.Trim()) "BepInEx config was not restored exactly."
     Assert (-not (Test-Path $state)) "Backup state was not cleaned after restore."
+
+    # A clean BepInEx setup may not have generated either config yet.
+    Remove-Item -LiteralPath (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Force
+    Remove-Item -LiteralPath (Join-Path $game "BepInEx\config\BepInEx.cfg") -Force
+    & $deploy -Mode Install -GameDir $game -PayloadDir $payload -StateDir $state
+    $fontCreated = Get-Content (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Raw
+    $bepCreated = Get-Content (Join-Path $game "BepInEx\config\BepInEx.cfg") -Raw
+    Assert ($fontCreated -match '(?m)^FontScale\s*=\s*0\.75') "Missing CustomFont config was not created with the tested scale."
+    Assert ($bepCreated -match '(?ms)\[Logging\.Console\].*?Enabled\s*=\s*false') "Missing BepInEx config was not created with hidden console."
+    Assert ($bepCreated -match '(?ms)\[Logging\.Disk\].*?Enabled\s*=\s*true') "Missing BepInEx config was not created with disk logging."
+    & $deploy -Mode Uninstall -GameDir $game -StateDir $state
+    Assert (-not (Test-Path (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg"))) "New CustomFont config was not removed on uninstall."
+    Assert (-not (Test-Path (Join-Path $game "BepInEx\config\BepInEx.cfg"))) "New BepInEx config was not removed on uninstall."
     Write-Host "Install/backup/config/rollback/uninstall integration test passed."
 }
 finally {
