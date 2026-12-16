@@ -12,7 +12,7 @@
 - [x] Upstream license texts and notices are included for CustomTranslation, CustomFont, I18N, UnityHelper, DataManager, ModMenu, WavLib, MonoDetour, BepInEx 5.4.23.4, Doorstop 4.4.1, HarmonyX, MonoMod, Mono.Cecil, and Noto Serif 2.015.
 
 ## In progress
-- [ ] Add the original `translation.zip` to the repository at `payload/translation.zip`. It is the only remaining file-transfer step; the separate `font.ttf` upload is unnecessary because it is byte-for-byte identical to `assets/text.ttf` in the archive.
+- [x] Original `translation.zip` uploaded to `payload/translation.zip`; GitHub Actions validated, staged, and compiled the actual release payload.
 - [x] Redistribution review completed for the staged Windows components: BepInEx 5.4.23.4 is MIT; its bundled UnityDoorstop 4.4.1 is LGPL-2.1; HarmonyX, MonoMod, and Mono.Cecil notices are included. The pack build source shows the Windows BepInEx assets are taken from the official release; Linux/macOS launchers and the pack patch are not redistributed. Noto Serif Regular/Bold metadata identifies version 2.015 under OFL 1.1.
 - [ ] The clean-install BepInEx 5.4.23.4 loader still needs a real-game compatibility test. Existing complete loaders, including the known 5.4.23.6 setup, are preserved.
 - [x] Real Thunderstore resolution succeeded for 10 pinned/direct/transitive packages. The resolver redirects deprecated generic BepInExPack dependency IDs to the pinned Silksong pack and honors tested root pins (I18N 1.0.3 and UnityHelper 1.2.0).
@@ -25,7 +25,8 @@
 - [x] Deployment creates or updates the CustomFont config with the tested settings (`EffectedByLanguage`, scale `0.75`) and disables the BepInEx console while explicitly retaining disk logging.
 - [x] Greek language is preselected through CustomTranslation/DataManager global data (`Language = EL`) for the active Steam3 save profile. Existing global data is backed up and restored on uninstall; when Steam has no active account and multiple save profiles exist, the installer refuses to guess and displays a clear fallback.
 - [x] Added a deterministic release orchestrator and a Windows build workflow that runs automatically when `payload/translation.zip` is pushed (or manually on demand), resolves Thunderstore dependencies, stages the translation/plugins/loader, validates the payload, compiles Setup.exe, and publishes it as a workflow artifact.
-- [ ] Run the manual release workflow after the exact translation/font binaries are committed; perform clean-install, upgrade, launch, Greek language persistence/font, console, rollback, and uninstall tests on a separate Windows/Steam installation.
+- [x] Actual Windows release workflow completed successfully: Thunderstore dependency resolution, real translation/font staging, Inno Setup compilation, and artifact upload all passed. Artifact: `Silksong-Greek-Setup-0.1.0` (3,030,018-byte ZIP containing the 3,582,148-byte Setup.exe). SHA-256 of Setup.exe: `b44bd40fdf500d9f4c96c7f3ffe5896b120946b7c7d3efd780ca8a91d69f8ccf`.
+- [ ] Perform clean-install, upgrade, launch, Greek language persistence/font, console, rollback, and uninstall tests on a separate Windows/Steam installation.
 
 ## Release criteria
 The installer is ready only after a clean install, first launch, Greek language persistence, font rendering, hidden console, upgrade, and uninstall/restore have all been tested.
