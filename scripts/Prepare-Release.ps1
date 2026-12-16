@@ -6,6 +6,21 @@ param(
 $ErrorActionPreference = "Stop"
 
 $translationSource = Join-Path $RepositoryRoot "payload\translation\EL"
+$tempExtraction = $null
+if (-not (Test-Path -LiteralPath $translationSource -PathType Container)) {
+    $translationArchive = Join-Path $RepositoryRoot "payload\translation.zip"
+    if (-not (Test-Path -LiteralPath $translationArchive -PathType Leaf)) {
+        throw "Translation payload not found. Provide payload\translation\EL or upload the original archive as payload\translation.zip."
+    }
+    $tempExtraction = Join-Path ([IO.Path]::GetTempPath()) ("SilksongGreekTranslation-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $tempExtraction | Out-Null
+    Expand-Archive -LiteralPath $translationArchive -DestinationPath $tempExtraction -Force
+    $translationSource = Join-Path $tempExtraction "translation\EL"
+    if (-not (Test-Path -LiteralPath $translationSource -PathType Container)) {
+        Remove-Item -LiteralPath $tempExtraction -Recurse -Force -ErrorAction SilentlyContinue
+        throw "The translation archive does not contain translation\EL."
+    }
+}
 $required = @(
     (Join-Path $translationSource "entry.json"),
     (Join-Path $translationSource "metadata.json"),
@@ -51,6 +66,10 @@ Get-ChildItem -LiteralPath $translationSource -Force | Copy-Item -Destination $t
 # CustomFont expects font.ttf beside its plugin DLL. The tested font is the
 # same asset as translation/EL/assets/text.ttf; stage it at the plugin root.
 Copy-Item -LiteralPath (Join-Path $translationSource "assets\text.ttf") -Destination (Join-Path $customFontDestination "font.ttf")
+
+if ($tempExtraction -and (Test-Path -LiteralPath $tempExtraction)) {
+    Remove-Item -LiteralPath $tempExtraction -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 $forbidden = @("entry_org.json", "inspect_silksong_json.py", "Hollow Knight Silksong.exe", "UnityPlayer.dll", "winhttp.dll")
 $foundForbidden = @(Get-ChildItem -LiteralPath $OutputDirectory -Recurse -File | Where-Object { $forbidden -contains $_.Name })
