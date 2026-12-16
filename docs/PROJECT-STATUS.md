@@ -5,7 +5,7 @@
 - [x] Known-good local plugin versions and font settings documented.
 - [x] PowerShell dependency resolver added for pinned Thunderstore packages and declared dependencies.
 - [x] Release payload validation/staging script added.
-- [x] GitHub Actions validation workflow added.
+- [x] GitHub Actions validation workflow added; Windows CI successfully parsed both PowerShell scripts and passed the current foundation checks.
 - [x] Owner-provided translation ZIP inspected: JSON parses, metadata declares EL, and both bundled TTF files are valid Noto Serif fonts.
 - [x] Separate CustomFont `font.ttf` received and verified byte-for-byte identical to `translation/EL/assets/text.ttf`; it can be installed from the same source file.
 - [x] Upstream license files checked for CustomTranslation, CustomFont, I18N, UnityHelper, DataManager, ModMenu, and WavLib; dependency/version notes recorded.
