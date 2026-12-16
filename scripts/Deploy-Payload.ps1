@@ -121,11 +121,7 @@ try {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $bepConfig) | Out-Null
     $bepText = if ($bepExisted) { Get-Content -LiteralPath $bepConfig -Raw -Encoding UTF8 } else { "" }
     $bepText = Set-IniSetting $bepText "Logging.Console" "Enabled" "false"
-    if (-not [regex]::IsMatch($bepText,'(?ms)^\[Logging\.Disk\]\s*\r?\n.*?^\s*Enabled\s*=\s*true')) {
-        if (-not [regex]::IsMatch($bepText,'(?m)^\[Logging\.Disk\]\s*$')) {
-            $bepText = $bepText.TrimEnd() + [Environment]::NewLine + "[Logging.Disk]" + [Environment]::NewLine + "Enabled = true" + [Environment]::NewLine
-        }
-    }
+    $bepText = Set-IniSetting $bepText "Logging.Disk" "Enabled" "true"
     Set-Content -LiteralPath $bepConfig -Value $bepText -Encoding UTF8
     $manifest = [pscustomobject]@{Product="Silksong Greek Language Pack";Version="0.1.0";InstalledAtUtc=[DateTime]::UtcNow.ToString("o");Files=@($records);Directories=@($directories)}
     New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
