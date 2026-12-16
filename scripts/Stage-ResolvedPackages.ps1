@@ -60,8 +60,8 @@ $requiredPlugins = @(
 )
 foreach ($required in $requiredPlugins) {
     $folder = Join-Path $pluginRoot $required
-    $hasDll = Test-Path -LiteralPath $folder -PathType Container -and
-        @(Get-ChildItem -LiteralPath $folder -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue).Count -gt 0
+    $hasDll = (Test-Path -LiteralPath $folder -PathType Container) -and
+        (@(Get-ChildItem -LiteralPath $folder -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue).Count -gt 0)
     if (-not $hasDll) { throw "Required plugin DLL was not staged: $required. Inspect the downloaded package archive layout." }
 }
 $summary = [pscustomobject]@{
