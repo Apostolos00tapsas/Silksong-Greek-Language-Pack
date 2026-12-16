@@ -50,6 +50,8 @@ begin
   Result := Value;
 end;
 
+function IsValidGameDir(Path: string): Boolean; forward;
+
 function GetGameDir(Param: string): string;
 var
   SteamPath, LibraryFile, LineText, LibraryPath, Candidate: string;
