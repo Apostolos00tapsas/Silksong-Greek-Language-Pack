@@ -22,7 +22,7 @@ On Windows with .NET 8 SDK, PowerShell 7, and Inno Setup 6 installed:
 \`\`\`
 
 Outputs:
-- \`dist/Silksong-Greek-Setup-0.1.0.exe\`
+- \`dist/Silksong-Greek-Setup-1.0.0.exe\`
 - \`dist/Silksong-Greek-Manager.exe\`
 
 The manager embeds the staged payload and \`scripts/Deploy-Payload.ps1\`. Its operations use the same ownership manifest, backup, rollback, and restore rules as the installer.
@@ -35,4 +35,4 @@ The manager embeds the staged payload and \`scripts/Deploy-Payload.ps1\`. Its op
 - Uninstall restores files recorded by the manager manifest. Missing backups stop the operation.
 - No game executable, UnityPlayer, or other game-owned binaries are bundled.
 
-The desktop manager remains a preview until clean install, reinstall, uninstall, and real-game launch flows have been tested on Windows.
+Version 1.0.0 includes the redesigned desktop manager. Installation and uninstall have been tested on the developer's Windows machine; reinstall and real-game launch validation remain outstanding.
