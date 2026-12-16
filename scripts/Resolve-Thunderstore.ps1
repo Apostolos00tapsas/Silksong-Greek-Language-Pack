@@ -27,11 +27,21 @@ $roots = @(
 function Parse-PackageSpec([string]$Spec) {
   $parts = $Spec -split "-", 3
   if ($parts.Count -ne 3) { throw "Invalid Thunderstore dependency string: $Spec" }
+  $namespace = $parts[0]
+  $name = $parts[1]
+  $version = $parts[2]
+  # Older packages still declare the deprecated BepInEx namespace. Resolve
+  # those requests to the maintained Silksong-specific pack pinned above.
+  if ($namespace -eq "BepInEx" -and $name -eq "BepInExPack_Silksong") {
+    $namespace = "silksong_modding"
+    $name = "BepInExPack_Silksong"
+    $version = "1.0.3"
+  }
   return [pscustomobject]@{
-    Namespace = $parts[0]
-    Name = $parts[1]
-    Version = $parts[2]
-    Key = "$($parts[0])-$($parts[1])"
+    Namespace = $namespace
+    Name = $name
+    Version = $version
+    Key = "$namespace-$name"
   }
 }
 
@@ -76,7 +86,10 @@ while ($queue.Count -gt 0) {
   if ((Get-Item $archive).Length -lt 1000) { throw "Downloaded archive looks incomplete: $spec" }
 
   $actualHash = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-  if ($metadata.zipmap -and $metadata.zipmap.sha256 -and $actualHash -ne $metadata.zipmap.sha256.ToLowerInvariant()) {
+  $expectedHash = $null
+  if ($metadata.zipmap -and $metadata.zipmap.sha256) { $expectedHash = [string]$metadata.zipmap.sha256 }
+  elseif ($metadata.sha256) { $expectedHash = [string]$metadata.sha256 }
+  if ($expectedHash -and $actualHash -ne $expectedHash.ToLowerInvariant()) {
     throw "SHA256 mismatch for $spec"
   }
 
