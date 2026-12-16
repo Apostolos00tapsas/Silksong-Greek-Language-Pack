@@ -5,13 +5,14 @@
 - [x] Known-good local plugin versions and font settings documented.
 - [x] PowerShell dependency resolver added for pinned Thunderstore packages and declared dependencies.
 - [x] Release payload validation/staging script added; Greek JSON/fonts are staged under the actual `BepInEx/plugins/CarrieForle-CustomTranslation` and `BepInEx/plugins/CarrieForle-CustomFont` paths.
+- [x] The builder accepts the original `translation.zip` as a single file at `payload/translation.zip`, extracts it automatically, and validates the expected `translation/EL` layout.
 - [x] GitHub Actions validation workflow added; it now parses all build/deployment scripts, exercises deployment and staging on PowerShell 7 and Windows PowerShell 5.1, and compiles the Inno Setup source against smoke-test files.
 - [x] Owner-provided translation ZIP materialized and revalidated: `entry.json` is valid JSON (37 top-level sections), metadata declares EL, and both bundled TTF files are valid Noto Serif fonts. SHA-256 values match the prior inspection.
 - [x] Separate CustomFont `font.ttf` received and verified byte-for-byte identical to `translation/EL/assets/text.ttf`; it can be installed from the same source file.
 - [x] Upstream license texts and notices are included for CustomTranslation, CustomFont, I18N, UnityHelper, DataManager, ModMenu, WavLib, MonoDetour, BepInEx 5.4.23.4, Doorstop 4.4.1, HarmonyX, MonoMod, Mono.Cecil, and Noto Serif 2.015.
 
 ## In progress
-- [ ] Commit the exact binary translation/font assets to the repository. They remain present and validated in the working container; the connected GitHub write integration still has no direct local-file upload handoff.
+- [ ] Add the original `translation.zip` to the repository at `payload/translation.zip`. It is the only remaining file-transfer step; the separate `font.ttf` upload is unnecessary because it is byte-for-byte identical to `assets/text.ttf` in the archive.
 - [x] Redistribution review completed for the staged Windows components: BepInEx 5.4.23.4 is MIT; its bundled UnityDoorstop 4.4.1 is LGPL-2.1; HarmonyX, MonoMod, and Mono.Cecil notices are included. The pack build source shows the Windows BepInEx assets are taken from the official release; Linux/macOS launchers and the pack patch are not redistributed. Noto Serif Regular/Bold metadata identifies version 2.015 under OFL 1.1.
 - [ ] The clean-install BepInEx 5.4.23.4 loader still needs a real-game compatibility test. Existing complete loaders, including the known 5.4.23.6 setup, are preserved.
 - [x] Real Thunderstore resolution succeeded for 10 pinned/direct/transitive packages. The resolver redirects deprecated generic BepInExPack dependency IDs to the pinned Silksong pack and honors tested root pins (I18N 1.0.3 and UnityHelper 1.2.0).
