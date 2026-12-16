@@ -46,7 +46,7 @@ if (Test-Path -LiteralPath $OutputDirectory) {
 $translationDestination = Join-Path $OutputDirectory "BepInEx\plugins\CarrieForle-CustomTranslation\translation\EL"
 $customFontDestination = Join-Path $OutputDirectory "BepInEx\plugins\CarrieForle-CustomFont"
 New-Item -ItemType Directory -Force -Path $translationDestination, $customFontDestination | Out-Null
-Copy-Item -LiteralPath $translationSource -Destination $translationDestination -Recurse
+Get-ChildItem -LiteralPath $translationSource -Force | Copy-Item -Destination $translationDestination -Recurse -Force
 
 # CustomFont expects font.ttf beside its plugin DLL. The tested font is the
 # same asset as translation/EL/assets/text.ttf; stage it at the plugin root.
