@@ -44,13 +44,28 @@ function Get-SafeSaveTarget([string]$Path) {
     return $target
 }
 function Get-SaveRoots {
-    if (-not (Test-Path -LiteralPath $SaveDataRoot -PathType Container)) { return @() }
-    if (@(Get-ChildItem -LiteralPath $SaveDataRoot -File -Force | Where-Object { $_.Name -match '^(user\d+|shared)\.dat$' }).Count -gt 0) {
-        return @([IO.Path]::GetFullPath($SaveDataRoot))
+    if (Test-Path -LiteralPath $SaveDataRoot -PathType Container) {
+        if (@(Get-ChildItem -LiteralPath $SaveDataRoot -File -Force | Where-Object { $_.Name -match '^(user\d+|shared)\.dat$' }).Count -gt 0) {
+            return @([IO.Path]::GetFullPath($SaveDataRoot))
+        }
+        $existing = @(Get-ChildItem -LiteralPath $SaveDataRoot -Directory -Force |
+            Where-Object { $_.Name -match '^\d+$' -or $_.Name -eq "default" } |
+            ForEach-Object { [IO.Path]::GetFullPath($_.FullName) })
+        if ($existing.Count -gt 0) { return $existing }
     }
-    return @(Get-ChildItem -LiteralPath $SaveDataRoot -Directory -Force |
-        Where-Object { $_.Name -match '^\d+$' -or $_.Name -eq "default" } |
-        ForEach-Object { [IO.Path]::GetFullPath($_.FullName) })
+
+    # Steam's ActiveUser is the Steam3 account ID; Silksong's Steam Cloud
+    # manifest uses that same ID as the save subfolder name.
+    $activeUser = 0L
+    try {
+        $activeUser = [long](Get-ItemProperty -Path "HKCU:\Software\Valve\Steam\ActiveProcess" -Name "ActiveUser" -ErrorAction Stop).ActiveUser
+    } catch { }
+    if ($activeUser -gt 0) {
+        $profile = Join-Path $SaveDataRoot ([string]$activeUser)
+        New-Item -ItemType Directory -Force -Path $profile | Out-Null
+        return @([IO.Path]::GetFullPath($profile))
+    }
+    return @()
 }
 function Restore-Manifest {
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { Write-Host "No ownership manifest found; nothing to restore."; return }
