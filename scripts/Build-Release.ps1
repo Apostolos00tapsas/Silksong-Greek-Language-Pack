@@ -64,3 +64,4 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $
 $installer = Join-Path $repoRoot "dist\Silksong-Greek-Setup-0.1.0.exe"
 if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "ISCC completed but the expected installer was not created: $installer" }
 Write-Host "Installer built successfully: $installer"
+& (Join-Path $PSScriptRoot "Build-Manager.ps1") -RepositoryRoot $repoRoot -PayloadDirectory $payloadRoot -OutputDirectory (Join-Path $repoRoot "dist")
