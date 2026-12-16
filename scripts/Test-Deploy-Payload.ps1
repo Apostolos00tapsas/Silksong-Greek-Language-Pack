@@ -78,6 +78,7 @@ try {
     Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\zz-conflict.txt\keep.txt") -Raw).Trim() -eq "unrelated user data") "Failed deployment damaged unrelated user data."
     Assert (-not (Test-Path (Join-Path $game "BepInEx\plugins\Example\00-first.txt"))) "Failed deployment did not roll back a file copied before the conflict."
     Assert (-not (Test-Path $state)) "Failed deployment left a stale backup state."
+    Assert (-not (Test-Path (Join-Path $game "winhttp.dll"))) "Failed deployment did not roll back newly installed loader files."
     Write-Host "Install/backup/config/rollback/uninstall integration test passed."
 }
 finally {
