@@ -27,6 +27,7 @@ try {
             New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
             $dllName = if ($plugin -eq "CarrieForle-CustomTranslation") { "CustomTranslation.dll" } else { "CustomFont.dll" }
             Set-Content -LiteralPath (Join-Path $pluginDir $dllName) -Value "plugin $plugin"
+            if ($plugin -eq "CarrieForle-CustomFont") { Set-Content -LiteralPath (Join-Path $pluginDir "CustomFont.pdb") -Value "debug symbols" }
         } elseif ($plugin -eq "silksong_modding-DataManager") {
             $packageRoot = Join-Path $packages $plugin
             New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "plugins\languages") | Out-Null
@@ -55,6 +56,7 @@ try {
 
     & (Join-Path $PSScriptRoot "Stage-ResolvedPackages.ps1") -PackageDirectory $packages -PayloadDirectory $payload
 
+    Assert (-not (Test-Path -LiteralPath (Join-Path $payload "BepInEx\plugins\CarrieForle-CustomFont\CustomFont.pdb"))) "PDB debug symbols should not be included in the release payload."
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\winhttp.dll")) "Loader winhttp.dll was not staged."
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\BepInEx\core\BepInEx.dll")) "BepInEx core was not staged."
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\.doorstop_version")) "Hidden Doorstop version marker was not staged."
