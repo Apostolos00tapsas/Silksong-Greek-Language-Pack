@@ -58,7 +58,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: deployment-test-diagnostics
-          path: ${{ runner.temp }}/SGP-Deploy-Test-*.log
+          path: _testlogs/SGP-Deploy-Test-*.log
           if-no-files-found: warn
 
       - name: Validate release payload when present
