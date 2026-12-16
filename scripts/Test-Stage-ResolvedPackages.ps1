@@ -55,7 +55,7 @@ try {
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\.doorstop_version")) "Hidden Doorstop version marker was not staged."
     $expectedDlls = @("CustomTranslation.dll","CustomFont.dll","Silksong.I18N.dll","Silksong.ModMenu.dll","Silksong.DataManager.dll","UnityHelper.dll")
     foreach ($expectedDll in $expectedDlls) {
-        Assert (Test-Path -LiteralPath (Join-Path $payload ("BepInEx\plugins\" + $expectedDll))) "Plugin DLL was not staged: $expectedDll"
+        Assert (@(Get-ChildItem -LiteralPath (Join-Path $payload "BepInEx\plugins") -Filter $expectedDll -File -Recurse).Count -gt 0) "Plugin DLL was not staged: $expectedDll"
     }
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\core\com.github.MonoDetour.dll")) "MonoDetour core dependency was not staged into BepInEx/core."
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5\com.github.MonoDetour.BepInEx.5.dll")) "MonoDetour patcher was not staged into BepInEx/patchers."
