@@ -226,7 +226,7 @@ try {
 }
 catch {
     Write-Warning "Install failed; attempting rollback. $($_.Exception.Message)"
-    if ($records.Count -gt 0) {
+    if ($records.Count -gt 0 -or $externalRecords.Count -gt 0) {
         New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
         [pscustomobject]@{Files=@($records);Directories=@($directories);ExternalFiles=@($externalRecords)} | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
         Restore-Manifest
