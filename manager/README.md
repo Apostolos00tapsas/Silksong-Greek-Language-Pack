@@ -1,6 +1,6 @@
 # Silksong Greek Manager
 
-A standalone Windows desktop application for installing, uninstalling, repairing, and updating the Greek language pack for Hollow Knight: Silksong.
+A standalone Windows desktop application for installing, uninstalling, and reinstalling the Greek language pack for Hollow Knight: Silksong.
 
 ## Features
 
@@ -8,7 +8,7 @@ A standalone Windows desktop application for installing, uninstalling, repairing
 - Browse to a game folder manually and validate the game executable.
 - Display installation state through the deployment ownership manifest.
 - Install and uninstall using the existing transactional PowerShell deployment engine.
-- Repair/update by restoring managed files from backup and deploying a fresh payload.
+- Reinstall by restoring the original files and deploying a fresh payload. This is deliberately labelled as a reinstall, not an in-place repair or update.
 - Show deployment output in an activity log.
 - Ship as a self-contained, single-file Windows x64 executable. Translation, fonts, mod dependencies, and deployment engine are embedded.
 
@@ -34,4 +34,4 @@ The manager embeds the staged payload and \`scripts/Deploy-Payload.ps1\`. Its op
 - Uninstall restores files recorded by the manager manifest. Missing backups stop the operation.
 - No game executable, UnityPlayer, or other game-owned binaries are bundled.
 
-The desktop manager remains a preview until clean install, upgrade, repair, uninstall, and real-game launch flows have been tested on Windows.
+The desktop manager remains a preview until clean install, reinstall, uninstall, and real-game launch flows have been tested on Windows.
