@@ -42,7 +42,7 @@ CI currently validates:
 
 ## Repository layout
 
-- `payload/translation/EL/` — approved Greek JSON and font assets.
+- `payload/translation.zip` — simplest contributor upload; the release builder extracts and validates it automatically. The extracted layout is `payload/translation/EL/` with the Greek JSON and font assets.
 - `scripts/` — dependency resolution, staging, deployment, validation, and release orchestration.
 - `installer/inno-setup/` — Windows installer source.
 - `docs/` — installation, compatibility, project status, and third-party notices.
