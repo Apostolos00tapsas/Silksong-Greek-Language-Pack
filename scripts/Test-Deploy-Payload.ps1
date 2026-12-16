@@ -1,6 +1,9 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = "Stop"
+$transcriptPath = Join-Path $env:TEMP ("SGP-Deploy-Test-" + [guid]::NewGuid().ToString("N") + ".log")
+Start-Transcript -Path $transcriptPath -Force | Out-Null
+Write-Host "Diagnostic transcript: $transcriptPath"
 $root = Join-Path ([IO.Path]::GetTempPath()) ("SGP-Deploy-Test-" + [guid]::NewGuid().ToString("N"))
 $game = Join-Path $root "Game"
 $payload = Join-Path $root "Payload"
@@ -83,4 +86,5 @@ try {
 }
 finally {
     if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    try { Stop-Transcript | Out-Null } catch { }
 }
