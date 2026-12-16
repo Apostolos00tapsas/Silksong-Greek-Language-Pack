@@ -27,6 +27,11 @@ try {
             New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
             $dllName = if ($plugin -eq "CarrieForle-CustomTranslation") { "CustomTranslation.dll" } else { "CustomFont.dll" }
             Set-Content -LiteralPath (Join-Path $pluginDir $dllName) -Value "plugin $plugin"
+        } elseif ($plugin -eq "silksong_modding-DataManager") {
+            $packageRoot = Join-Path $packages $plugin
+            New-Item -ItemType Directory -Force -Path (Join-Path $packageRoot "plugins\languages") | Out-Null
+            Set-Content -LiteralPath (Join-Path $packageRoot "Silksong.DataManager.dll") -Value "plugin $plugin"
+            Set-Content -LiteralPath (Join-Path $packageRoot "plugins\languages\en.json") -Value "{}"
         } else {
             $pluginDir = Join-Path $packages ($plugin + "\BepInEx\plugins\" + $plugin)
             New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
@@ -57,6 +62,7 @@ try {
     foreach ($expectedDll in $expectedDlls) {
         Assert (@(Get-ChildItem -LiteralPath (Join-Path $payload "BepInEx\plugins") -Filter $expectedDll -File -Recurse).Count -gt 0) "Plugin DLL was not staged: $expectedDll"
     }
+    Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\plugins\silksong_modding-DataManager\languages\en.json")) "DataManager root plugins support data was not staged."
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\core\com.github.MonoDetour.dll")) "MonoDetour core dependency was not staged into BepInEx/core."
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5\com.github.MonoDetour.BepInEx.5.dll")) "MonoDetour patcher was not staged into BepInEx/patchers."
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\plugins\SFGrenade-WavLib\WavLib.dll")) "Root-level plugin DLL was not staged into its plugin folder."
