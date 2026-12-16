@@ -1,0 +1,99 @@
+name: Validate project
+on:
+  pull_request:
+  push:
+    branches: [main, setup/installer-foundation]
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "scripts/Resolve-Thunderstore.ps1",
+            "scripts/Prepare-Release.ps1",
+            "scripts/Deploy-Payload.ps1",
+            "scripts/Test-Deploy-Payload.ps1",
+            "scripts/Stage-ResolvedPackages.ps1",
+            "scripts/Test-Stage-ResolvedPackages.ps1",
+            "scripts/Test-Prepare-Release.ps1",
+            "scripts/Build-Release.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              throw "PowerShell syntax validation failed: $file"
+            }
+            Write-Host "PowerShell syntax OK: $file"
+          }
+
+      - name: Test deployment, backup, rollback and uninstall
+        shell: pwsh
+        run: ./scripts/Test-Deploy-Payload.ps1
+
+      - name: Test deployment under Windows PowerShell 5.1
+        shell: powershell
+        run: ./scripts/Test-Deploy-Payload.ps1
+
+      - name: Test Thunderstore package staging
+        shell: pwsh
+        run: ./scripts/Test-Stage-ResolvedPackages.ps1
+
+      - name: Test Thunderstore package staging under Windows PowerShell 5.1
+        shell: powershell
+        run: ./scripts/Test-Stage-ResolvedPackages.ps1
+
+      - name: Test translation and font payload staging
+        shell: pwsh
+        run: ./scripts/Test-Prepare-Release.ps1
+
+      - name: Test translation and font payload staging under Windows PowerShell 5.1
+        shell: powershell
+        run: ./scripts/Test-Prepare-Release.ps1
+
+      - name: Upload deployment diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-test-diagnostics
+          path: _testlogs/SGP-Deploy-Test-*.log
+          if-no-files-found: warn
+
+      - name: Validate release payload when present
+        shell: pwsh
+        run: |
+          if (Test-Path "payload/translation/EL/entry.json") {
+            ./scripts/Prepare-Release.ps1
+          } else {
+            Write-Host "Translation payload not committed yet; release build remains gated."
+          }
+
+      - name: Compile Inno Setup source with smoke-test payload
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          New-Item -ItemType Directory -Force -Path "build/payload", "build/metadata" | Out-Null
+          Set-Content -LiteralPath "build/payload/compile-smoke-test.txt" -Value "not a release payload"
+          Set-Content -LiteralPath "build/metadata/THIRD-PARTY-MANIFEST.json" -Value "{}"
+          Set-Content -LiteralPath "build/metadata/THIRD-PARTY-STAGING.json" -Value "{}"
+          $iscc = Join-Path ([Environment]::GetEnvironmentVariable("ProgramFiles(x86)")) "Inno Setup 6/ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe was not installed." }
+          & $iscc "/Qp" "installer/inno-setup/SilksongGreek.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup source compilation failed." }
+
+      - name: Check installer source exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "installer/inno-setup/SilksongGreek.iss")) { throw "Inno Setup source missing." }
+          if (-not (Test-Path "scripts/Resolve-Thunderstore.ps1")) { throw "Dependency resolver missing." }

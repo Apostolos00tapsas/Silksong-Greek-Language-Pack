@@ -1,0 +1,42 @@
+name: Verify Thunderstore package archives
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - setup/installer-foundation
+    paths:
+      - "scripts/Resolve-Thunderstore.ps1"
+      - "scripts/Stage-ResolvedPackages.ps1"
+      - "scripts/Test-Stage-ResolvedPackages.ps1"
+      - ".github/workflows/verify-thunderstore.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-packages:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Resolve pinned Thunderstore packages and transitive dependencies
+        shell: pwsh
+        run: ./scripts/Resolve-Thunderstore.ps1 -Destination build/resolved-packages
+
+      - name: Stage actual archive contents into BepInEx game layout
+        shell: pwsh
+        run: ./scripts/Stage-ResolvedPackages.ps1 -PackageDirectory build/resolved-packages -PayloadDirectory build/dependency-payload
+
+      - name: Upload resolved package and staged-layout evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: silksong-thunderstore-package-audit
+          path: |
+            build/resolved-packages/**
+            !build/resolved-packages/.cache/**
+            build/dependency-payload/**
+          if-no-files-found: warn
+          retention-days: 30
