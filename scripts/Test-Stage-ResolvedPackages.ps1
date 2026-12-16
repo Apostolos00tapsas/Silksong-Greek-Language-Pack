@@ -48,7 +48,13 @@ try {
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\BepInEx\core\BepInEx.dll")) "BepInEx core was not staged."
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\.doorstop_version")) "Hidden Doorstop version marker was not staged."
     foreach ($plugin in $plugins) {
-        $dll = Join-Path $payload ("BepInEx\plugins\" + $plugin + "\" + $plugin + ".dll")
+        if ($plugin -eq "CarrieForle-CustomTranslation") {
+            $dll = Join-Path $payload "BepInEx\plugins\CarrieForle-CustomTranslation\CustomTranslation.dll"
+        } elseif ($plugin -eq "CarrieForle-CustomFont") {
+            $dll = Join-Path $payload "BepInEx\plugins\CarrieForle-CustomFont\CustomFont.dll"
+        } else {
+            $dll = Join-Path $payload ("BepInEx\plugins\" + $plugin + "\" + $plugin + ".dll")
+        }
         Assert (Test-Path -LiteralPath $dll) "Plugin DLL was not staged: $plugin"
     }
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\core\com.github.MonoDetour.dll")) "MonoDetour core dependency was not staged into BepInEx/core."
