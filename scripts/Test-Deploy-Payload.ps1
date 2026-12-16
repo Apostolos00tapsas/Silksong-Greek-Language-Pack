@@ -11,6 +11,7 @@ $game = Join-Path $root "Game"
 $payload = Join-Path $root "Payload"
 $state = Join-Path $game ".SilksongGreek\state"
 $deploy = Join-Path $PSScriptRoot "Deploy-Payload.ps1"
+$originalUserProfile = $env:USERPROFILE
 function Assert([bool]$Condition,[string]$Message) { if (-not $Condition) { throw $Message } }
 try {
     New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\plugins\Example"),(Join-Path $game "BepInEx\config"),(Join-Path $payload "BepInEx\plugins\Example") | Out-Null
@@ -44,6 +45,8 @@ try {
     Assert ((Get-Content (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Raw).Trim() -eq $fontConfig.Trim()) "CustomFont config was not restored exactly."
     Assert ((Get-Content (Join-Path $game "BepInEx\config\BepInEx.cfg") -Raw).Trim() -eq $bepConfig.Trim()) "BepInEx config was not restored exactly."
     Assert (-not (Test-Path $state)) "Backup state was not cleaned after restore."
+    Assert ((Get-Content (Join-Path $profileOne "Modded\\Global\\io.github.carrieforle.customtranslation.json.dat") -Raw).Trim() -eq $globalDataOriginal) "Existing CustomTranslation global data was not restored exactly."
+    Assert (-not (Test-Path (Join-Path $profileTwo "Modded\\Global\\io.github.carrieforle.customtranslation.json.dat"))) "New CustomTranslation global data was not removed on uninstall."
     Assert (-not (Test-Path (Join-Path $game "winhttp.dll"))) "Newly installed loader was not removed on uninstall."
 
     # A clean BepInEx setup may not have generated either config yet.
@@ -83,10 +86,13 @@ try {
     Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\zz-conflict.txt\keep.txt") -Raw).Trim() -eq "unrelated user data") "Failed deployment damaged unrelated user data."
     Assert (-not (Test-Path (Join-Path $game "BepInEx\plugins\Example\00-first.txt"))) "Failed deployment did not roll back a file copied before the conflict."
     Assert (-not (Test-Path $state)) "Failed deployment left a stale backup state."
+    Assert ((Get-Content (Join-Path $profileOne "Modded\\Global\\io.github.carrieforle.customtranslation.json.dat") -Raw).Trim() -eq $globalDataOriginal) "Failed deployment did not restore existing CustomTranslation global data."
+    Assert (-not (Test-Path (Join-Path $profileTwo "Modded\\Global\\io.github.carrieforle.customtranslation.json.dat"))) "Failed deployment did not remove newly created CustomTranslation global data."
     Assert (-not (Test-Path (Join-Path $game "winhttp.dll"))) "Failed deployment did not roll back newly installed loader files."
     Write-Host "Install/backup/config/rollback/uninstall integration test passed."
 }
 finally {
     if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     try { Stop-Transcript | Out-Null } catch { }
+    if ($null -eq $originalUserProfile) { Remove-Item Env:USERPROFILE -ErrorAction SilentlyContinue } else { $env:USERPROFILE = $originalUserProfile }
 }
