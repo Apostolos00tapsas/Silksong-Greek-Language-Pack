@@ -1,55 +1,45 @@
 # Silksong Greek Language Pack
 
-Greek localization for **Hollow Knight: Silksong**, packaged as a Windows installer.
+Greek localization for **Hollow Knight: Silksong**, distributed with a Windows installer and desktop manager.
 
-## Project status
+## Version 1.0.0
 
-**Installer built successfully — awaiting in-game validation.** The original translation archive is committed at `payload/translation.zip`. The Windows release workflow has resolved the pinned dependencies, staged the real Greek translation/fonts, compiled `Silksong-Greek-Setup-0.1.0.exe`, and uploaded it as a workflow artifact. Do not treat it as a fully released product until clean-install and in-game tests pass.
+The v1.0.0 build includes the Greek language payload, pinned runtime dependencies, transactional deployment/restore logic, and the redesigned Pharloom-inspired Windows Manager.
 
-The release artifact comes from the actual payload build workflow, not the placeholder smoke-compilation job. It has passed compilation and CI, but still requires real-machine installation and game-launch validation.
+- **Installer:** `Silksong-Greek-Setup-1.0.0.exe`
+- **Desktop manager:** `Silksong-Greek-Manager.exe`
+- **Platform:** Windows x64
+- **Build:** Windows CI validates dependency resolution, payload staging, installer compilation, and manager compilation.
 
-## Intended installer behavior
+## Validation status
 
-- Detect the default Steam library and secondary Steam libraries.
-- Validate that the selected folder contains `Hollow Knight Silksong.exe`.
-- Install the pinned Silksong BepInEx loader only when no complete loader exists. Preserve an existing complete loader (including newer installations); stop safely if a partial loader is detected.
-- Resolve and stage the pinned CustomTranslation, CustomFont, I18N, ModMenu, DataManager, UnityHelper, MonoDetour, and WavLib dependencies into their correct BepInEx locations.
-- Install the Greek `EL` translation and the tested Noto Serif Regular/Bold font assets.
-- Apply the tested CustomFont settings: `ReplaceFontMode = EffectedByLanguage` and `FontScale = 0.75`.
-- Preselect Greek by setting CustomTranslation's DataManager global data to `Language = EL` for the active Steam save profile. Existing global data is backed up and restored during uninstall.
-- Disable the BepInEx console while keeping disk logging enabled.
-- Maintain an ownership manifest and per-file backups; rollback on failed installation and restore only owned files on uninstall.
+- [x] Windows installer and manager build completed successfully.
+- [x] Deployment validation covers install, backup, rollback, and uninstall/restore.
+- [x] Real dependency resolution and translation/font staging completed.
+- [x] The desktop manager's install and uninstall flows were tested on the developer's Windows machine.
+- [ ] Reinstall flow and launch against the current public game build still require final real-game validation.
 
-If Steam has no active account and multiple save profiles exist, the installer does not guess which profile to change; it displays a fallback message.
+The successful CI build is not a substitute for testing the clean-install loader and launching the game on a separate Windows/Steam installation. See [project status](docs/PROJECT-STATUS.md), [compatibility](docs/COMPATIBILITY.md), and [installation design](docs/INSTALLATION.md).
 
-## Build and validation
+## Build
 
-On Windows, after the validated translation/font payload is present:
+On Windows with .NET 8 SDK, PowerShell 7, and Inno Setup 6 installed:
 
 ```powershell
 ./scripts/Build-Release.ps1
 ```
 
-This resolves pinned Thunderstore dependencies, stages the payload, validates the runtime files, and compiles the Inno Setup installer. Pushing `payload/translation.zip` to the installer branch automatically runs the Windows build and uploads the Setup.exe artifact; the current build completed successfully. See the [Build Windows installer run](https://github.com/Apostolos00tapsas/Silksong-Greek-Language-Pack/actions/runs/49910063846).
-
-CI currently validates:
-- PowerShell 7 and Windows PowerShell 5.1 parsing.
-- Install, backup, rollback, config creation, language preselection, and uninstall behavior.
-- Actual package-layout mapping for plugin, core, patcher, and loader files.
-- Translation/font staging paths and font integrity.
-- Inno Setup source compilation with a smoke-test payload.
-- Real Thunderstore dependency resolution and staging.
+The build resolves pinned Thunderstore dependencies, stages the Greek translation and fonts, validates the runtime payload, compiles the installer, and publishes the self-contained Windows x64 manager.
 
 ## Repository layout
 
-- `payload/translation.zip` — simplest contributor upload; the release builder extracts and validates it automatically. The extracted layout is `payload/translation/EL/` with the Greek JSON and font assets.
+- `payload/translation.zip` — source Greek translation archive.
 - `scripts/` — dependency resolution, staging, deployment, validation, and release orchestration.
 - `installer/inno-setup/` — Windows installer source.
+- `manager/` — standalone Windows desktop manager.
 - `docs/` — installation, compatibility, project status, and third-party notices.
 - `licenses/` — required third-party license texts.
 
 ## Safety and redistribution
 
 The project does not bundle the game executable, UnityPlayer, game data, or other game-owned assets. Existing complete BepInEx installations are preserved. Third-party versions, source links, hashes, and license notices are recorded in [the third-party notices](docs/THIRD-PARTY-NOTICES.md).
-
-See [project status](docs/PROJECT-STATUS.md), [compatibility](docs/COMPATIBILITY.md), and [installation design](docs/INSTALLATION.md).
