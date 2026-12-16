@@ -42,7 +42,6 @@ internal sealed class ManagerForm : Form
         BackColor = bg;
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9.5F);
-        LoadWallpaper();
         BuildUi();
         gamePath.Text = FindGameDirectory() ?? "";
         RefreshStatus();
