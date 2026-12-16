@@ -20,7 +20,7 @@ The development log showed seven plugins loaded successfully and the Greek langu
 
 ## Pinned clean-install dependency candidates
 
-The resolver explicitly pins the following packages based on the developer's known-good install. The current Thunderstore listing confirms `silksong_modding/BepInExPack_Silksong` version `1.0.3`; its archive identifies BepInEx `5.4.23.4`, whereas the developer's working installation reports `5.4.23.6`. Therefore the installer must not overwrite an existing working loader with this older pack. The `MonoDetour/MonoDetour_BepInEx_5` package has a `0.7.5` release, which is the version recorded in the working environment; newer releases exist, so the pinned version is a compatibility choice, not a claim that it is latest:
+The resolver explicitly pins the following packages based on the developer's known-good install. The current Thunderstore listing confirms `silksong_modding/BepInExPack_Silksong` version `1.0.3`; its archive identifies BepInEx `5.4.23.4`, whereas the developer's working installation reports `5.4.23.6`. Therefore the installer must not overwrite an existing working loader with this older pack. The `MonoDetour/MonoDetour_BepInEx_5` package has a `0.7.5` release, which is the version recorded in the working environment; Thunderstore currently lists `0.7.1901` as newer. `SFGrenade/WavLib` 1.1.1 is present as a release, while 1.1.9 is newer. These pins preserve the known-good local dependency graph; they are not claims that the versions are current:
 
 - `silksong_modding-BepInExPack_Silksong-1.0.3`
 - `MonoDetour-MonoDetour_BepInEx_5-0.7.5`
