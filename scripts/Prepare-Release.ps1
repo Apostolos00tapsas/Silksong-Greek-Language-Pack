@@ -1,16 +1,61 @@
 [CmdletBinding()]
-param([string]$RepositoryRoot = (Split-Path -Parent $PSScriptRoot),[string]$OutputDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) "build\payload"))
+param(
+    [string]$RepositoryRoot = (Split-Path -Parent $PSScriptRoot),
+    [string]$OutputDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) "build\payload")
+)
 $ErrorActionPreference = "Stop"
+
 $translationSource = Join-Path $RepositoryRoot "payload\translation\EL"
-$required = @((Join-Path $translationSource "entry.json"),(Join-Path $translationSource "metadata.json"),(Join-Path $translationSource "assets\text.ttf"),(Join-Path $translationSource "assets\title.ttf"))
+$required = @(
+    (Join-Path $translationSource "entry.json"),
+    (Join-Path $translationSource "metadata.json"),
+    (Join-Path $translationSource "assets\text.ttf"),
+    (Join-Path $translationSource "assets\title.ttf")
+)
 $missing = @($required | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
-if ($missing.Count -gt 0) { throw ("Greek release payload is incomplete. Missing: " + ($missing -join "; ")) }
-$null = Get-Content -LiteralPath (Join-Path $translationSource "entry.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($missing.Count -gt 0) {
+    throw ("Greek release payload is incomplete. Missing: " + ($missing -join "; "))
+}
+
+$entry = Get-Content -LiteralPath (Join-Path $translationSource "entry.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($entry -isnot [System.Management.Automation.PSCustomObject]) {
+    throw "entry.json must contain a JSON object."
+}
 $metadata = Get-Content -LiteralPath (Join-Path $translationSource "metadata.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($metadata.Language -ne "EL") { throw "metadata.json must declare Language=EL." }
-if (Test-Path $OutputDirectory) { Remove-Item $OutputDirectory -Recurse -Force }
-New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
-Copy-Item -LiteralPath $translationSource -Destination (Join-Path $OutputDirectory "translation") -Recurse
-$forbidden = @("entry_org.json","inspect_silksong_json.py","Hollow Knight Silksong.exe","UnityPlayer.dll")
-foreach ($name in $forbidden) { if (Get-ChildItem -LiteralPath $OutputDirectory -Recurse -File | Where-Object Name -eq $name) { throw "Forbidden file found in release payload: $name" } }
-Write-Host "Greek translation payload validated and staged."
+if ($metadata.Language -ne "EL") {
+    throw "metadata.json must declare Language=EL."
+}
+
+# Validate both font files as TrueType/OpenType sfnt files before staging.
+foreach ($fontPath in @((Join-Path $translationSource "assets\text.ttf"), (Join-Path $translationSource "assets\title.ttf"))) {
+    $stream = [System.IO.File]::OpenRead($fontPath)
+    try {
+        $header = New-Object byte[] 4
+        if ($stream.Read($header, 0, 4) -ne 4) { throw "Font file is truncated: $fontPath" }
+        $signature = [System.BitConverter]::ToString($header)
+        if ($signature -notin @("00-01-00-00", "4F-54-54-4F", "74-72-75-65")) {
+            throw "Unsupported font signature '$signature' in $fontPath"
+        }
+    }
+    finally { $stream.Dispose() }
+}
+
+if (Test-Path -LiteralPath $OutputDirectory) {
+    Remove-Item -LiteralPath $OutputDirectory -Recurse -Force
+}
+$translationDestination = Join-Path $OutputDirectory "translation"
+$customFontDestination = Join-Path $OutputDirectory "customfont"
+New-Item -ItemType Directory -Force -Path $OutputDirectory, $customFontDestination | Out-Null
+Copy-Item -LiteralPath $translationSource -Destination $translationDestination -Recurse
+
+# CustomFont expects font.ttf beside its plugin DLL. The tested font is the
+# same asset as translation/EL/assets/text.ttf; stage a second install target.
+Copy-Item -LiteralPath (Join-Path $translationSource "assets\text.ttf") -Destination (Join-Path $customFontDestination "font.ttf")
+
+$forbidden = @("entry_org.json", "inspect_silksong_json.py", "Hollow Knight Silksong.exe", "UnityPlayer.dll", "winhttp.dll")
+$foundForbidden = @(Get-ChildItem -LiteralPath $OutputDirectory -Recurse -File | Where-Object { $forbidden -contains $_.Name })
+if ($foundForbidden.Count -gt 0) {
+    throw ("Forbidden file found in release payload: " + (($foundForbidden | ForEach-Object FullName) -join "; "))
+}
+
+Write-Host "Greek translation and CustomFont payload validated and staged."
