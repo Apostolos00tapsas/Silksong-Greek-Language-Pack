@@ -34,7 +34,11 @@ jobs:
             Write-Host "PowerShell syntax OK: $file"
           }
 
-      - name: Test deployment, backup, rollback and uninstall\n        shell: pwsh\n        run: ./scripts/Test-Deploy-Payload.ps1\n\n      - name: Validate release payload when present
+      - name: Test deployment, backup, rollback and uninstall
+        shell: pwsh
+        run: ./scripts/Test-Deploy-Payload.ps1
+
+      - name: Validate release payload when present
         shell: pwsh
         run: |
           if (Test-Path "payload/translation/EL/entry.json") {
