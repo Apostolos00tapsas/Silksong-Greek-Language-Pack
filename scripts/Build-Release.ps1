@@ -1,0 +1,67 @@
+[CmdletBinding()]
+param(
+    [switch]$SkipCompile
+)
+$ErrorActionPreference = "Stop"
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$buildRoot = Join-Path $repoRoot "build"
+$packageRoot = Join-Path $buildRoot "resolved-packages"
+$payloadRoot = Join-Path $buildRoot "payload"
+$metadataRoot = Join-Path $buildRoot "metadata"
+
+New-Item -ItemType Directory -Force -Path $buildRoot,$metadataRoot | Out-Null
+& (Join-Path $PSScriptRoot "Resolve-Thunderstore.ps1") -Destination $packageRoot
+& (Join-Path $PSScriptRoot "Prepare-Release.ps1") -RepositoryRoot $repoRoot -OutputDirectory $payloadRoot
+& (Join-Path $PSScriptRoot "Stage-ResolvedPackages.ps1") -PackageDirectory $packageRoot -PayloadDirectory $payloadRoot
+
+$requiredPlugins = @(
+    "CarrieForle-CustomTranslation",
+    "CarrieForle-CustomFont",
+    "silksong_modding-I18N",
+    "silksong_modding-ModMenu",
+    "silksong_modding-DataManager",
+    "silksong_modding-UnityHelper"
+)
+foreach ($plugin in $requiredPlugins) {
+    $pluginDir = Join-Path $payloadRoot ("BepInEx\plugins\" + $plugin)
+    $dlls = @(Get-ChildItem -LiteralPath $pluginDir -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue)
+    if ($dlls.Count -eq 0) { throw "Required plugin DLL missing from final payload: $plugin" }
+}
+foreach ($required in @("_loader\winhttp.dll","_loader\doorstop_config.ini","_loader\BepInEx\core\BepInEx.dll")) {
+    if (-not (Test-Path -LiteralPath (Join-Path $payloadRoot $required) -PathType Leaf)) {
+        throw "Clean-install loader file missing from final payload: $required"
+    }
+}
+
+$packageManifest = Join-Path $packageRoot "THIRD-PARTY-MANIFEST.json"
+$stagingManifest = Join-Path $packageRoot "THIRD-PARTY-STAGING.json"
+foreach ($source in @($packageManifest,$stagingManifest)) {
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Build metadata missing: $source" }
+    Copy-Item -LiteralPath $source -Destination $metadataRoot -Force
+}
+
+$forbidden = @("Hollow Knight Silksong.exe","UnityPlayer.dll","GameAssembly.dll","winhttp.dll","entry_org.json","inspect_silksong_json.py")
+$unexpected = @(Get-ChildItem -LiteralPath $payloadRoot -File -Recurse -Force | Where-Object { $forbidden -contains $_.Name -and $_.FullName -notmatch '[\\/]_loader[\\/]winhttp\.dll$' })
+if ($unexpected.Count -gt 0) { throw "Forbidden file found in release payload: $($unexpected.FullName -join '; ')" }
+
+if ($SkipCompile) {
+    Write-Host "Payload staging and validation completed. Inno Setup compilation skipped."
+    exit 0
+}
+
+$iscc = (Get-Command "ISCC.exe" -ErrorAction SilentlyContinue).Source
+if (-not $iscc) {
+    $candidates = @(
+        (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"),
+        (Join-Path $env:ProgramFiles(x86) "Inno Setup 6\ISCC.exe")
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }
+    if ($candidates.Count -gt 0) { $iscc = $candidates[0] }
+}
+if (-not $iscc) { throw "Inno Setup 6 compiler (ISCC.exe) not found. Install Inno Setup 6 before building." }
+
+$iss = Join-Path $repoRoot "installer\inno-setup\SilksongGreek.iss"
+& $iscc "/Qp" $iss
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE." }
+$installer = Join-Path $repoRoot "dist\Silksong-Greek-Setup-0.1.0.exe"
+if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "ISCC completed but the expected installer was not created: $installer" }
+Write-Host "Installer built successfully: $installer"
