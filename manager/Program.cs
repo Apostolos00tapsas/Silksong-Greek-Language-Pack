@@ -105,9 +105,8 @@ internal sealed class ManagerForm : Form
 
         var footer = new Panel { Dock = DockStyle.Fill };
         progress.Dock = DockStyle.Left; progress.Width = 210;
-        var footerText = new Label { Text = "A community translation project · No game files are bundled", ForeColor = muted, AutoSize = true, Location = new Point(0, 8) };
-        var thanks = new Label { Text = "A heartfelt thank you to Team Cherry for the beautiful world and unforgettable experience you have given us.", ForeColor = Color.FromArgb(190, 177, 143), Font = new Font("Segoe UI", 8F, FontStyle.Italic), AutoSize = false, TextAlign = ContentAlignment.MiddleRight, Anchor = AnchorStyles.Right | AnchorStyles.Bottom, Width = 620, Height = 42 };
-        footer.Controls.Add(progress); footer.Controls.Add(footerText); footer.Controls.Add(thanks);
+        var thanks = new Label { Text = "A heartfelt thank you to Team Cherry\nfor the beautiful world and unforgettable experience you have given us.", ForeColor = Color.FromArgb(190, 177, 143), Font = new Font("Segoe UI", 8F, FontStyle.Italic), AutoSize = false, TextAlign = ContentAlignment.MiddleRight, Anchor = AnchorStyles.Right | AnchorStyles.Bottom, Width = 430, Height = 48 };
+        footer.Controls.Add(progress); footer.Controls.Add(thanks);
         footer.Resize += (_, _) => { thanks.Location = new Point(Math.Max(0, footer.ClientSize.Width - thanks.Width), Math.Max(0, footer.ClientSize.Height - thanks.Height)); };
         root.Controls.Add(footer, 0, 5);
     }
