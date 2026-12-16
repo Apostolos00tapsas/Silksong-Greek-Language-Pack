@@ -87,6 +87,6 @@ $summary = [pscustomobject]@{
     SkippedPackages = @($skipped)
     StagedAtUtc = [DateTime]::UtcNow.ToString("o")
 }
-$summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $PayloadDirectory "THIRD-PARTY-STAGING.json") -Encoding UTF8
+$summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $PackageDirectory "THIRD-PARTY-STAGING.json") -Encoding UTF8
 Write-Host "Staged $(@($staged | Sort-Object -Unique).Count) dependency files."
 $skipped | ForEach-Object { Write-Warning $_ }
