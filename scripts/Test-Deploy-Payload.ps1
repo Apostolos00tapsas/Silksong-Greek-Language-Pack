@@ -20,10 +20,12 @@ if ($hadActiveUser) { $oldActiveUserValue = [int]$oldActiveUser.ActiveUser }
 function Assert([bool]$Condition,[string]$Message) { if (-not $Condition) { throw $Message } }
 try {
     $env:USERPROFILE = $root
+    New-Item -Path $steamRegistryKey -Force | Out-Null
+    New-ItemProperty -Path $steamRegistryKey -Name ActiveUser -PropertyType DWord -Value 12345678 -Force | Out-Null
     $saveRoot = Join-Path $root "AppData\LocalLow\Team Cherry\Hollow Knight Silksong"
     $profileOne = Join-Path $saveRoot "12345678"
     $globalDataOriginal = '{"Language":"EN","PreserveMe":"yes"}'
-    New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\\plugins\\Example"),(Join-Path $game "BepInEx\\config"),(Join-Path $payload "BepInEx\\plugins\\Example"),(Join-Path $profileOne "Modded\\Global") | Out-Null
+    New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\plugins\Example"),(Join-Path $game "BepInEx\config"),(Join-Path $payload "BepInEx\plugins\Example"),(Join-Path $profileOne "Modded\Global") | Out-Null
     Set-Content -LiteralPath (Join-Path $profileOne "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Value $globalDataOriginal -NoNewline
     Set-Content -LiteralPath (Join-Path $game "Hollow Knight Silksong.exe") -Value "test executable"
     Set-Content -LiteralPath (Join-Path $game "BepInEx\plugins\Example\plugin.dll") -Value "original plugin"
