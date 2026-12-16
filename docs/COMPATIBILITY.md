@@ -18,6 +18,18 @@
 
 The development log showed seven plugins loaded successfully and the Greek language entry restored as `EL`.
 
+## Pinned clean-install dependency candidates
+
+The resolver now explicitly pins the following packages, based on the package metadata and the developer's known-good install:
+
+- `silksong_modding-BepInExPack_Silksong-1.0.3`
+- `MonoDetour-MonoDetour_BepInEx_5-0.7.5`
+- `MonoDetour-MonoDetour-0.7.5`
+- `SFGrenade-WavLib-1.1.1`
+
+These are resolver pins, not yet a declaration that every archive is safe to overwrite into an existing game installation. In particular, the BepInEx pack contains a loader version that must be checked against any existing installation before deployment. The final installer must preserve an existing compatible loader and only install the pack into a clean target after validation.
+
+
 ## Font configuration
 
 - CustomFont expects a file named `font.ttf` beside its plugin DLL.
