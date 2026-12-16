@@ -248,7 +248,7 @@ internal sealed class ManagerForm : Form
         using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var output = new StringBuilder();
         process.OutputDataReceived += (_, e) => { if (e.Data is not null) { lock (output) output.AppendLine(e.Data); BeginInvoke((Action)(() => AppendLog(e.Data))); } };
-        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { lock (output) output.AppendLine(e.Data); BeginInvoke(() => AppendLog(e.Data)); } };
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) { lock (output) output.AppendLine(e.Data); BeginInvoke((Action)(() => AppendLog(e.Data))); } };
         if (!process.Start()) throw new InvalidOperationException("Could not start Windows PowerShell.");
         process.BeginOutputReadLine(); process.BeginErrorReadLine();
         await process.WaitForExitAsync();
