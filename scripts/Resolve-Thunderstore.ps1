@@ -15,7 +15,13 @@ $roots = @(
   "silksong_modding-I18N-1.0.3",
   "silksong_modding-ModMenu-1.0.0",
   "silksong_modding-DataManager-1.2.2",
-  "silksong_modding-UnityHelper-1.2.0"
+  "silksong_modding-UnityHelper-1.2.0",
+  # Loader and transitive libraries observed in the known-good local setup.
+  # Keep these pinned so a clean install is deterministic.
+  "silksong_modding-BepInExPack_Silksong-1.0.3",
+  "MonoDetour-MonoDetour_BepInEx_5-0.7.5",
+  "MonoDetour-MonoDetour-0.7.5",
+  "SFGrenade-WavLib-1.1.1"
 )
 
 function Parse-PackageSpec([string]$Spec) {
