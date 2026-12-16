@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = "Stop"
-$transcriptPath = Join-Path $env:TEMP ("SGP-Deploy-Test-" + [guid]::NewGuid().ToString("N") + ".log")
+$diagnosticDir = Join-Path (Split-Path -Parent $PSScriptRoot) "_testlogs"
+New-Item -ItemType Directory -Force -Path $diagnosticDir | Out-Null
+$transcriptPath = Join-Path $diagnosticDir ("SGP-Deploy-Test-" + [guid]::NewGuid().ToString("N") + ".log")
 Start-Transcript -Path $transcriptPath -Force | Out-Null
 Write-Host "Diagnostic transcript: $transcriptPath"
 $root = Join-Path ([IO.Path]::GetTempPath()) ("SGP-Deploy-Test-" + [guid]::NewGuid().ToString("N"))
