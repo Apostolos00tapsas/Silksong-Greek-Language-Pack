@@ -4,9 +4,9 @@ Greek localization for **Hollow Knight: Silksong**, packaged as a Windows instal
 
 ## Project status
 
-**Active development — not a public release yet.** The installer engine, rollback/uninstall flow, Steam detection, runtime dependency resolver, and actual Thunderstore package layout have been implemented and are covered by Windows CI. The exact translation/font binaries still need to be committed to `payload/translation/EL/`, followed by a clean-machine game launch test.
+**Installer built successfully — awaiting in-game validation.** The original translation archive is committed at `payload/translation.zip`. The Windows release workflow has resolved the pinned dependencies, staged the real Greek translation/fonts, compiled `Silksong-Greek-Setup-0.1.0.exe`, and uploaded it as a workflow artifact. Do not treat it as a fully released product until clean-install and in-game tests pass.
 
-Do not distribute a Setup.exe from the CI smoke-compilation job: that job compiles the Inno Setup source using placeholder files only.
+The release artifact comes from the actual payload build workflow, not the placeholder smoke-compilation job. It has passed compilation and CI, but still requires real-machine installation and game-launch validation.
 
 ## Intended installer behavior
 
@@ -30,7 +30,7 @@ On Windows, after the validated translation/font payload is present:
 ./scripts/Build-Release.ps1
 ```
 
-This resolves pinned Thunderstore dependencies, stages the payload, validates the runtime files, and compiles the Inno Setup installer. Pushing `payload/translation.zip` to the installer branch automatically runs the Windows build and uploads the Setup.exe artifact; the workflow can also be started manually.
+This resolves pinned Thunderstore dependencies, stages the payload, validates the runtime files, and compiles the Inno Setup installer. Pushing `payload/translation.zip` to the installer branch automatically runs the Windows build and uploads the Setup.exe artifact; the current build completed successfully. See the [Build Windows installer run](https://github.com/Apostolos00tapsas/Silksong-Greek-Language-Pack/actions/runs/49910063846).
 
 CI currently validates:
 - PowerShell 7 and Windows PowerShell 5.1 parsing.
