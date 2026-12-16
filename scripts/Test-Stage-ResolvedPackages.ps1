@@ -22,10 +22,25 @@ try {
         "silksong_modding-UnityHelper"
     )
     foreach ($plugin in $plugins) {
-        $pluginDir = Join-Path $packages ($plugin + "\BepInEx\plugins\" + $plugin)
-        New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
-        Set-Content -LiteralPath (Join-Path $pluginDir ($plugin + ".dll")) -Value "plugin $plugin"
+        if ($plugin -eq "CarrieForle-CustomTranslation" -or $plugin -eq "CarrieForle-CustomFont") {
+            $pluginDir = Join-Path $packages ($plugin + "\plugins")
+            New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
+            $dllName = if ($plugin -eq "CarrieForle-CustomTranslation") { "CustomTranslation.dll" } else { "CustomFont.dll" }
+            Set-Content -LiteralPath (Join-Path $pluginDir $dllName) -Value "plugin $plugin"
+        } else {
+            $pluginDir = Join-Path $packages ($plugin + "\BepInEx\plugins\" + $plugin)
+            New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
+            Set-Content -LiteralPath (Join-Path $pluginDir ($plugin + ".dll")) -Value "plugin $plugin"
+        }
     }
+
+    $monoCore = Join-Path $packages "MonoDetour-MonoDetour\core"
+    $monoPatchers = Join-Path $packages "MonoDetour-MonoDetour_BepInEx_5\patchers"
+    $wavRoot = Join-Path $packages "SFGrenade-WavLib"
+    New-Item -ItemType Directory -Force -Path $monoCore,$monoPatchers,$wavRoot | Out-Null
+    Set-Content -LiteralPath (Join-Path $monoCore "com.github.MonoDetour.dll") -Value "core dependency"
+    Set-Content -LiteralPath (Join-Path $monoPatchers "com.github.MonoDetour.BepInEx.5.dll") -Value "patcher dependency"
+    Set-Content -LiteralPath (Join-Path $wavRoot "WavLib.dll") -Value "root plugin dependency"
 
     & (Join-Path $PSScriptRoot "Stage-ResolvedPackages.ps1") -PackageDirectory $packages -PayloadDirectory $payload
 
@@ -36,6 +51,9 @@ try {
         $dll = Join-Path $payload ("BepInEx\plugins\" + $plugin + "\" + $plugin + ".dll")
         Assert (Test-Path -LiteralPath $dll) "Plugin DLL was not staged: $plugin"
     }
+    Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\core\com.github.MonoDetour.dll")) "MonoDetour core dependency was not staged into BepInEx/core."
+    Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5\com.github.MonoDetour.BepInEx.5.dll")) "MonoDetour patcher was not staged into BepInEx/patchers."
+    Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\plugins\SFGrenade-WavLib\WavLib.dll")) "Root-level plugin DLL was not staged into its plugin folder."
     Assert (Test-Path -LiteralPath (Join-Path $packages "THIRD-PARTY-STAGING.json")) "Staging manifest was not written beside resolved packages."
     Assert (-not (Test-Path -LiteralPath (Join-Path $payload "THIRD-PARTY-STAGING.json"))) "Staging metadata leaked into the game payload."
     Write-Host "Resolved package layout and loader staging test passed."
