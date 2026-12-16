@@ -28,8 +28,7 @@ internal sealed class ManagerForm : Form
     private readonly ProgressBar progress = new() { Style = ProgressBarStyle.Marquee, Visible = false, MarqueeAnimationSpeed = 25 };
     private readonly Button install = new() { Text = "Install Greek", BackColor = Color.FromArgb(45, 145, 105) };
     private readonly Button uninstall = new() { Text = "Uninstall", BackColor = Color.FromArgb(150, 67, 77) };
-    private readonly Button repair = new() { Text = "Repair", BackColor = Color.FromArgb(67, 91, 145) };
-    private readonly Button update = new() { Text = "Update", BackColor = Color.FromArgb(67, 91, 145) };
+    private readonly Button reinstall = new() { Text = "Reinstall", BackColor = Color.FromArgb(67, 91, 145) };
     private readonly Button browse = new() { Text = "Browse…" };
     private readonly string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SilksongGreekManager");
     private bool busy;
@@ -87,17 +86,15 @@ internal sealed class ManagerForm : Form
         stateCard.Controls.Add(status); stateCard.Controls.Add(stateCaption);
         root.Controls.Add(stateCard, 0, 2);
 
-        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Padding = new Padding(0, 12, 0, 8) };
-        for (int i = 0; i < 4; i++) actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(0, 12, 0, 8) };
+        for (int i = 0; i < 3; i++) actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
         StyleButton(install, Color.FromArgb(45, 145, 105));
         StyleButton(uninstall, Color.FromArgb(150, 67, 77));
-        StyleButton(repair, Color.FromArgb(67, 91, 145));
-        StyleButton(update, Color.FromArgb(67, 91, 145));
+        StyleButton(reinstall, Color.FromArgb(67, 91, 145));
         install.Click += async (_, _) => await RunAction("Install", false);
         uninstall.Click += async (_, _) => await RunAction("Uninstall", false);
-        repair.Click += async (_, _) => await RunAction("Repair", true);
-        update.Click += async (_, _) => await RunAction("Update", true);
-        actions.Controls.Add(install, 0, 0); actions.Controls.Add(uninstall, 1, 0); actions.Controls.Add(repair, 2, 0); actions.Controls.Add(update, 3, 0);
+        reinstall.Click += async (_, _) => await RunAction("Reinstall", true);
+        actions.Controls.Add(install, 0, 0); actions.Controls.Add(uninstall, 1, 0); actions.Controls.Add(reinstall, 2, 0);
         root.Controls.Add(actions, 0, 3);
 
         var logCard = Card(); logCard.Padding = new Padding(14);
@@ -170,8 +167,7 @@ internal sealed class ManagerForm : Form
         status.ForeColor = !valid ? Color.FromArgb(240, 180, 90) : installed ? Color.FromArgb(95, 214, 157) : muted;
         install.Enabled = valid && !installed && !busy;
         uninstall.Enabled = valid && installed && !busy;
-        repair.Enabled = valid && installed && !busy;
-        update.Enabled = valid && installed && !busy;
+        reinstall.Enabled = valid && installed && !busy;
     }
 
     private async Task RunAction(string action, bool reinstall)
@@ -183,7 +179,7 @@ internal sealed class ManagerForm : Form
             return;
         }
         if (action == "Uninstall" && MessageBox.Show(this, "This will remove the Greek pack and restore files backed up before installation. Continue?", "Confirm uninstall", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
-        if (reinstall && MessageBox.Show(this, "The manager will restore the previous installation and then install a fresh copy. Continue?", action, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (reinstall && MessageBox.Show(this, "The current Greek pack will be removed and a fresh copy will be installed. If the new installation fails, the original game/mod files will be restored and you can run Install again. Continue?", "Confirm reinstall", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
 
         SetBusy(true);
         try
@@ -260,7 +256,7 @@ internal sealed class ManagerForm : Form
     {
         busy = value; progress.Visible = value; browse.Enabled = !value; gamePath.Enabled = !value;
         RefreshStatus();
-        if (value) { install.Enabled = uninstall.Enabled = repair.Enabled = update.Enabled = false; }
+        if (value) { install.Enabled = uninstall.Enabled = reinstall.Enabled = false; }
     }
 
     private void AppendLog(string message)
