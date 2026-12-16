@@ -30,6 +30,9 @@ function Copy-Checked([string]$Source,[string]$Destination) {
 }
 $packageDirs = @(Get-ChildItem -LiteralPath $PackageDirectory -Directory | Where-Object Name -ne ".cache")
 foreach ($package in $packageDirs) {
+    if ($package.Name -match '^BepInEx-BepInExPack$') {
+        throw "Legacy generic BepInExPack dependency was resolved. It must be redirected to the pinned Silksong loader, never installed as a plugin."
+    }
     if ($package.Name -match 'BepInExPack_Silksong') {
         $packRoot = Join-Path $package.FullName "BepInExPack"
         if (-not (Test-Path -LiteralPath $packRoot -PathType Container)) { throw "BepInExPack folder is missing from loader package $($package.Name)." }
@@ -45,27 +48,55 @@ foreach ($package in $packageDirs) {
         }
         continue
     }
+
     $bepInExRoot = Join-Path $package.FullName "BepInEx"
     if (Test-Path -LiteralPath $bepInExRoot -PathType Container) {
-        $items = @(Get-ChildItem -LiteralPath $bepInExRoot -File -Recurse)
+        $items = @(Get-ChildItem -LiteralPath $bepInExRoot -File -Recurse -Force)
         foreach ($item in $items) {
-            $relative = (Get-RelativePathCompat $package.FullName $item.FullName)
+            $relative = Get-RelativePathCompat $package.FullName $item.FullName
             $target = Join-Path $PayloadDirectory $relative
             Copy-Checked -Source $item.FullName -Destination $target
             $staged.Add($relative)
         }
-    } else {
-        $dlls = @(Get-ChildItem -LiteralPath $package.FullName -Filter "*.dll" -File -Recurse)
-        if ($dlls.Count -eq 0) {
-            $skipped.Add("$($package.Name): no BepInEx directory or DLL found.")
-            continue
-        }
-        foreach ($dll in $dlls) {
-            $relative = (Get-RelativePathCompat $package.FullName $dll.FullName)
-            $target = Join-Path (Join-Path $pluginRoot $package.Name) $relative
-            Copy-Checked -Source $dll.FullName -Destination $target
+        continue
+    }
+
+    # Thunderstore packages can expose BepInEx subfolders at the archive root.
+    # Map each one to its actual BepInEx destination instead of nesting it under
+    # plugins/<package>/plugins or plugins/<package>/patchers.
+    $layoutHandled = $false
+    foreach ($layout in @("plugins","patchers","core","config")) {
+        $layoutRoot = Join-Path $package.FullName $layout
+        if (-not (Test-Path -LiteralPath $layoutRoot -PathType Container)) { continue }
+        $layoutItems = @(Get-ChildItem -LiteralPath $layoutRoot -File -Recurse -Force)
+        foreach ($item in $layoutItems) {
+            $relative = Get-RelativePathCompat $layoutRoot $item.FullName
+            switch ($layout) {
+                "plugins"  { $targetRoot = Join-Path $pluginRoot $package.Name }
+                "patchers" { $targetRoot = Join-Path (Join-Path $PayloadDirectory "BepInEx\patchers") $package.Name }
+                "core"     { $targetRoot = Join-Path $PayloadDirectory "BepInEx\core" }
+                "config"   { $targetRoot = Join-Path $PayloadDirectory "BepInEx\config" }
+            }
+            $target = Join-Path $targetRoot $relative
+            Copy-Checked -Source $item.FullName -Destination $target
             $staged.Add((Get-RelativePathCompat $PayloadDirectory $target))
         }
+        $layoutHandled = $true
+    }
+    if ($layoutHandled) { continue }
+
+    # Packages containing only root-level DLLs are installed in an isolated
+    # plugin folder. Preserve any package-relative subdirectories.
+    $dlls = @(Get-ChildItem -LiteralPath $package.FullName -Filter "*.dll" -File -Recurse -Force)
+    if ($dlls.Count -eq 0) {
+        $skipped.Add("$($package.Name): no recognized BepInEx layout or DLL found.")
+        continue
+    }
+    foreach ($dll in $dlls) {
+        $relative = Get-RelativePathCompat $package.FullName $dll.FullName
+        $target = Join-Path (Join-Path $pluginRoot $package.Name) $relative
+        Copy-Checked -Source $dll.FullName -Destination $target
+        $staged.Add((Get-RelativePathCompat $PayloadDirectory $target))
     }
 }
 $requiredPlugins = @(
