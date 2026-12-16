@@ -163,6 +163,8 @@ begin
       RaiseException('Could not start the deployment script. No payload was installed.');
     if ResultCode <> 0 then
       RaiseException('Installation failed. The deployment script attempted to restore the previous files. Check the installer log for details.');
+    if FileExists(ExpandConstant('{app}\\.SilksongGreek\\state\\language-selection-pending.txt')) then
+      MsgBox('The installer could not identify an existing Silksong save profile or active Steam account. Start Steam and run this installer again to set Greek automatically, or select EL once from the in-game language menu.', mbInformation, MB_OK);
   end;
 end;
 
