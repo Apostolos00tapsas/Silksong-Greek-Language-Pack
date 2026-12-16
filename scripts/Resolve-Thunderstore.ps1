@@ -98,7 +98,6 @@ while ($queue.Count -gt 0) {
     source = $metadata.package_url
     download = $metadata.download_url
     sha256 = $actualHash
-    license = if ($manifest.website_url) { $manifest.website_url } else { $null }
   }
 
   foreach ($dependency in @($manifest.dependencies)) {
