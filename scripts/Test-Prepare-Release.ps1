@@ -25,6 +25,22 @@ try {
     $sourceHash = (Get-FileHash -LiteralPath (Join-Path $source "assets\text.ttf") -Algorithm SHA256).Hash
     $stagedHash = (Get-FileHash -LiteralPath (Join-Path $customFontRoot "font.ttf") -Algorithm SHA256).Hash
     Assert ($sourceHash -eq $stagedHash) "CustomFont font.ttf does not match the tested text.ttf asset."
+    # The single-file upload path used by contributors: payload/translation.zip.
+    $zipRepo = Join-Path $root "ArchiveRepository"
+    $archiveRoot = Join-Path $root "ArchiveSource"
+    $archiveEL = Join-Path $archiveRoot "translation\EL"
+    $zipOutput = Join-Path $root "Zip Staged Payload"
+    New-Item -ItemType Directory -Force -Path (Join-Path $archiveEL "assets"),(Join-Path $zipRepo "payload") | Out-Null
+    Set-Content -LiteralPath (Join-Path $archiveEL "entry.json") -Value '{"General":{"HELLO":"Γεια"}}' -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $archiveEL "metadata.json") -Value '{"Language":"EL"}' -Encoding UTF8
+    [IO.File]::WriteAllBytes((Join-Path $archiveEL "assets\text.ttf"),$fontBytes)
+    [IO.File]::WriteAllBytes((Join-Path $archiveEL "assets\title.ttf"),$fontBytes)
+    Compress-Archive -Path (Join-Path $archiveRoot "translation") -DestinationPath (Join-Path $zipRepo "payload\translation.zip") -Force
+    & (Join-Path $PSScriptRoot "Prepare-Release.ps1") -RepositoryRoot $zipRepo -OutputDirectory $zipOutput
+    $zipTranslationRoot = Join-Path $zipOutput "BepInEx\plugins\CarrieForle-CustomTranslation\translation\EL"
+    Assert (Test-Path -LiteralPath (Join-Path $zipTranslationRoot "entry.json")) "The original translation.zip was not expanded and staged correctly."
+    Assert (Test-Path -LiteralPath (Join-Path $zipOutput "BepInEx\plugins\CarrieForle-CustomFont\font.ttf")) "The zip-upload path did not stage CustomFont font.ttf."
+    Assert (-not (Test-Path -LiteralPath (Join-Path $zipRepo "payload\translation\EL"))) "The zip-upload test unexpectedly created or modified the source payload directory."
     Write-Host "Translation and font payload staging test passed."
 }
 finally {
