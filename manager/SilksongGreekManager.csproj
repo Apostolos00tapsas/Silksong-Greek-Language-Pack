@@ -13,6 +13,5 @@
   <ItemGroup>
     <EmbeddedResource Include="Resources\Deploy-Payload.ps1" />
     <EmbeddedResource Include="Resources\payload.zip" />
-    <EmbeddedResource Include="Resources\silksong-wallpaper.jpg" />
   </ItemGroup>
 </Project>
