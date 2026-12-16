@@ -48,14 +48,10 @@ function Get-SaveRoots {
         if (@(Get-ChildItem -LiteralPath $SaveDataRoot -File -Force | Where-Object { $_.Name -match '^(user\d+|shared)\.dat$' }).Count -gt 0) {
             return @([IO.Path]::GetFullPath($SaveDataRoot))
         }
-        $existing = @(Get-ChildItem -LiteralPath $SaveDataRoot -Directory -Force |
-            Where-Object { $_.Name -match '^\d+$' -or $_.Name -eq "default" } |
-            ForEach-Object { [IO.Path]::GetFullPath($_.FullName) })
-        if ($existing.Count -gt 0) { return $existing }
     }
 
-    # Steam's ActiveUser is the Steam3 account ID; Silksong's Steam Cloud
-    # manifest uses that same ID as the save subfolder name.
+    # Steam's ActiveUser is the Steam3 account ID. Silksong's Steam Cloud
+    # manifest uses that same account ID as the save subfolder name.
     $activeUser = 0L
     try {
         $activeUser = [long](Get-ItemProperty -Path "HKCU:\Software\Valve\Steam\ActiveProcess" -Name "ActiveUser" -ErrorAction Stop).ActiveUser
@@ -64,6 +60,17 @@ function Get-SaveRoots {
         $profile = Join-Path $SaveDataRoot ([string]$activeUser)
         New-Item -ItemType Directory -Force -Path $profile | Out-Null
         return @([IO.Path]::GetFullPath($profile))
+    }
+
+    if (Test-Path -LiteralPath $SaveDataRoot -PathType Container) {
+        $existing = @(Get-ChildItem -LiteralPath $SaveDataRoot -Directory -Force |
+            Where-Object { $_.Name -match '^\d+$' -or $_.Name -eq "default" } |
+            ForEach-Object { [IO.Path]::GetFullPath($_.FullName) })
+        if ($existing.Count -eq 1) { return $existing }
+        if ($existing.Count -gt 1) {
+            Write-Warning "Multiple Silksong save profiles exist and Steam has no active user. Language selection was not changed to avoid modifying the wrong account."
+            return @()
+        }
     }
     return @()
 }
