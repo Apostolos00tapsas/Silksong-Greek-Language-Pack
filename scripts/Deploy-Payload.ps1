@@ -35,7 +35,7 @@ function Restore-Manifest {
             if (Test-Path -LiteralPath $backup -PathType Leaf) {
                 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
                 Copy-Item -LiteralPath $backup -Destination $target -Force
-            } else { Write-Warning "Backup missing; leaving current file untouched: $($item.Path)" }
+            } else { throw "Required backup is missing; refusing to discard the ownership manifest: $($item.Path)" }
         } elseif (Test-Path -LiteralPath $target -PathType Leaf) { Remove-Item -LiteralPath $target -Force }
     }
     foreach ($dir in @($manifest.Directories | Sort-Object Length -Descending)) {
