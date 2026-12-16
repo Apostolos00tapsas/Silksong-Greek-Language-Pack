@@ -21,6 +21,7 @@
 - [x] Windows CI integration test covers overwriting/restoring existing files, removing newly installed files, exact config restoration, creating configs on clean installs, and rollback after a mid-install file/directory conflict.
 - [x] Installer detects the default Steam library path and searches `steamapps/libraryfolders.vdf` for secondary libraries; the selected folder must contain the game executable.
 - [x] Deployment creates or updates the CustomFont config with the tested settings (`EffectedByLanguage`, scale `0.75`) and disables the BepInEx console while explicitly retaining disk logging.
+- [x] Greek language is preselected through CustomTranslation/DataManager global data (`Language = EL`) for the active Steam3 save profile. Existing global data is backed up and restored on uninstall; when Steam has no active account and multiple save profiles exist, the installer refuses to guess and displays a clear fallback.
 - [x] Added a deterministic release orchestrator and a manual Windows build workflow that resolves Thunderstore dependencies, stages the translation/plugins/loader, validates the payload, compiles Setup.exe, and publishes it as a workflow artifact.
 - [ ] Run the manual release workflow after the exact translation/font binaries are committed; perform clean-install, upgrade, launch, Greek language persistence/font, console, rollback, and uninstall tests on a separate Windows/Steam installation.
 
