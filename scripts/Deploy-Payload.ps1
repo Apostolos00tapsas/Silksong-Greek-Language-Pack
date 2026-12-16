@@ -74,32 +74,59 @@ try {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
         Copy-Item -LiteralPath $file.FullName -Destination $target -Force
     }
-    $fontConfig = Join-Path $GameDir "BepInEx\config\io.github.carrieforle.customfont.cfg"
-    if (Test-Path -LiteralPath $fontConfig -PathType Leaf) {
-        $relative = "BepInEx\config\io.github.carrieforle.customfont.cfg"
-        if (-not ($records | Where-Object Path -eq $relative)) {
-            $backup = Get-SafeTargetFromBackup $relative; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
+    function Set-IniSetting([string]$Text,[string]$Section,[string]$Key,[string]$Value) {
+        $sectionPattern = '(?ms)^\[' + [regex]::Escape($Section) + '\]\s*\r?\n.*?(?=^\[|\z)'
+        $match = [regex]::Match($Text,$sectionPattern)
+        if ($match.Success) {
+            $block = $match.Value
+            $keyPattern = '(?m)^\s*' + [regex]::Escape($Key) + '\s*=.*$'
+            if ([regex]::IsMatch($block,$keyPattern)) {
+                $block = [regex]::Replace($block,$keyPattern,($Key + " = " + $Value))
+            } else {
+                $block = $block.TrimEnd() + [Environment]::NewLine + $Key + " = " + $Value + [Environment]::NewLine
+            }
+            return $Text.Substring(0,$match.Index) + $block + $Text.Substring($match.Index + $match.Length)
+        }
+        return $Text.TrimEnd() + [Environment]::NewLine + "[" + $Section + "]" + [Environment]::NewLine + $Key + " = " + $Value + [Environment]::NewLine
+    }
+
+    $fontRelative = "BepInEx\config\io.github.carrieforle.customfont.cfg"
+    $fontConfig = Join-Path $GameDir $fontRelative
+    $fontExisted = Test-Path -LiteralPath $fontConfig -PathType Leaf
+    if (-not ($records | Where-Object Path -eq $fontRelative)) {
+        if ($fontExisted) {
+            $backup = Get-SafeTargetFromBackup $fontRelative
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
             Copy-Item -LiteralPath $fontConfig -Destination $backup -Force
-            $records.Add([pscustomobject]@{Path=$relative;Existed=$true})
         }
-        $cfg = Get-Content -LiteralPath $fontConfig -Raw -Encoding UTF8
-        if ($cfg -match '(?m)^\s*FontScale\s*=') { $cfg = [regex]::Replace($cfg,'(?m)^\s*FontScale\s*=.*$', 'FontScale = 0.75') } else { $cfg += [Environment]::NewLine + "FontScale = 0.75" + [Environment]::NewLine }
-        if ($cfg -notmatch '(?m)^\s*\[General\]\s*$') { $cfg = "[General]" + [Environment]::NewLine + $cfg }
-        if ($cfg -match '(?m)^\s*ReplaceFontMode\s*=') { $cfg = [regex]::Replace($cfg,'(?m)^\s*ReplaceFontMode\s*=.*$', 'ReplaceFontMode = EffectedByLanguage') } else { $cfg = [regex]::Replace($cfg,'(?m)^\s*\[General\]\s*$', "[General]" + [Environment]::NewLine + "ReplaceFontMode = EffectedByLanguage") }
-        Set-Content -LiteralPath $fontConfig -Value $cfg -Encoding UTF8
+        $records.Add([pscustomobject]@{Path=$fontRelative;Existed=$fontExisted})
     }
-    $bepConfig = Join-Path $GameDir "BepInEx\config\BepInEx.cfg"
-    if (Test-Path -LiteralPath $bepConfig -PathType Leaf) {
-        $relative = "BepInEx\config\BepInEx.cfg"
-        if (-not ($records | Where-Object Path -eq $relative)) {
-            $backup = Get-SafeTargetFromBackup $relative; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $fontConfig) | Out-Null
+    $fontText = if ($fontExisted) { Get-Content -LiteralPath $fontConfig -Raw -Encoding UTF8 } else { "" }
+    $fontText = Set-IniSetting $fontText "General" "ReplaceFontMode" "EffectedByLanguage"
+    $fontText = Set-IniSetting $fontText "General" "FontScale" "0.75"
+    Set-Content -LiteralPath $fontConfig -Value $fontText -Encoding UTF8
+
+    $bepRelative = "BepInEx\config\BepInEx.cfg"
+    $bepConfig = Join-Path $GameDir $bepRelative
+    $bepExisted = Test-Path -LiteralPath $bepConfig -PathType Leaf
+    if (-not ($records | Where-Object Path -eq $bepRelative)) {
+        if ($bepExisted) {
+            $backup = Get-SafeTargetFromBackup $bepRelative
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
             Copy-Item -LiteralPath $bepConfig -Destination $backup -Force
-            $records.Add([pscustomobject]@{Path=$relative;Existed=$true})
         }
-        $cfg = Get-Content -LiteralPath $bepConfig -Raw -Encoding UTF8
-        $cfg = [regex]::Replace($cfg,'(?ms)(\[Logging\.Console\].*?^\s*Enabled\s*=\s*)true','$1false')
-        Set-Content -LiteralPath $bepConfig -Value $cfg -Encoding UTF8
+        $records.Add([pscustomobject]@{Path=$bepRelative;Existed=$bepExisted})
     }
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $bepConfig) | Out-Null
+    $bepText = if ($bepExisted) { Get-Content -LiteralPath $bepConfig -Raw -Encoding UTF8 } else { "" }
+    $bepText = Set-IniSetting $bepText "Logging.Console" "Enabled" "false"
+    if (-not [regex]::IsMatch($bepText,'(?ms)^\[Logging\.Disk\]\s*\r?\n.*?^\s*Enabled\s*=\s*true')) {
+        if (-not [regex]::IsMatch($bepText,'(?m)^\[Logging\.Disk\]\s*$')) {
+            $bepText = $bepText.TrimEnd() + [Environment]::NewLine + "[Logging.Disk]" + [Environment]::NewLine + "Enabled = true" + [Environment]::NewLine
+        }
+    }
+    Set-Content -LiteralPath $bepConfig -Value $bepText -Encoding UTF8
     $manifest = [pscustomobject]@{Product="Silksong Greek Language Pack";Version="0.1.0";InstalledAtUtc=[DateTime]::UtcNow.ToString("o");Files=@($records);Directories=@($directories)}
     New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
     $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
