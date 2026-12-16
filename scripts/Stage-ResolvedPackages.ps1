@@ -83,13 +83,17 @@ foreach ($package in $packageDirs) {
         }
         $layoutHandled = $true
     }
-    if ($layoutHandled) { continue }
-
-    # Packages containing only root-level DLLs are installed in an isolated
-    # plugin folder. Preserve any package-relative subdirectories.
-    $dlls = @(Get-ChildItem -LiteralPath $package.FullName -Filter "*.dll" -File -Recurse -Force)
+    # Some packages place their main plugin DLL at the archive root while
+    # keeping language assets or other support files under a root plugins/ folder.
+    # Stage both, but do not copy DLLs a second time from handled layout folders.
+    $layoutNames = @("plugins","patchers","core","config","BepInEx","BepInExPack")
+    $dlls = @(Get-ChildItem -LiteralPath $package.FullName -Filter "*.dll" -File -Recurse -Force | Where-Object {
+        $relative = Get-RelativePathCompat $package.FullName $_.FullName
+        $topLevel = ($relative -split '[\\/]')[0]
+        $topLevel -notin $layoutNames
+    })
     if ($dlls.Count -eq 0) {
-        $skipped.Add("$($package.Name): no recognized BepInEx layout or DLL found.")
+        if (-not $layoutHandled) { $skipped.Add("$($package.Name): no recognized BepInEx layout or DLL found.") }
         continue
     }
     foreach ($dll in $dlls) {
