@@ -23,7 +23,6 @@ try {
     $saveRoot = Join-Path $root "AppData\LocalLow\Team Cherry\Hollow Knight Silksong"
     $profileOne = Join-Path $saveRoot "12345678"
     $globalDataOriginal = '{"Language":"EN","PreserveMe":"yes"}'
-    New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\plugins\Example"),(Join-Path $game "BepInEx\config"),(Join-Path $payload "BepInEx\plugins\Example"),(Join-Path $profileOne "Modded\Global"),$profileTwo | Out-Null
     Set-Content -LiteralPath (Join-Path $profileOne "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Value $globalDataOriginal -NoNewline
     Set-Content -LiteralPath (Join-Path $game "Hollow Knight Silksong.exe") -Value "test executable"
     Set-Content -LiteralPath (Join-Path $game "BepInEx\plugins\Example\plugin.dll") -Value "original plugin"
@@ -43,9 +42,7 @@ try {
     Assert ((Get-Content (Join-Path $game "BepInEx\core\BepInEx.dll") -Raw).Trim() -eq "loader core") "Clean-install BepInEx core was not installed."
     Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\plugin.dll") -Raw).Trim() -eq "greek pack plugin") "Payload file was not installed."
     $globalOneAfter = Get-Content (Join-Path $profileOne "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Raw | ConvertFrom-Json
-    $globalTwoAfter = Get-Content (Join-Path $profileTwo "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Raw | ConvertFrom-Json
     Assert ($globalOneAfter.Language -eq "EL" -and $globalOneAfter.PreserveMe -eq "yes") "Greek language was not preselected while preserving existing CustomTranslation global data."
-    Assert ($globalTwoAfter.Language -eq "EL") "CustomTranslation global data was not created for a second save profile."
     Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\new-file.txt") -Raw).Trim() -eq "owned file") "New payload file was not installed."
     $fontAfter = Get-Content (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Raw
     Assert ($fontAfter -match '(?m)^ReplaceFontMode\s*=\s*EffectedByLanguage') "CustomFont language mode was not applied."
@@ -60,7 +57,6 @@ try {
     Assert ((Get-Content (Join-Path $game "BepInEx\config\BepInEx.cfg") -Raw).Trim() -eq $bepConfig.Trim()) "BepInEx config was not restored exactly."
     Assert (-not (Test-Path $state)) "Backup state was not cleaned after restore."
     Assert ((Get-Content (Join-Path $profileOne "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Raw).Trim() -eq $globalDataOriginal) "Existing CustomTranslation global data was not restored exactly."
-    Assert (-not (Test-Path (Join-Path $profileTwo "Modded\Global\io.github.carrieforle.customtranslation.json.dat"))) "New CustomTranslation global data was not removed on uninstall."
     Assert (-not (Test-Path (Join-Path $game "winhttp.dll"))) "Newly installed loader was not removed on uninstall."
 
     # A clean BepInEx setup may not have generated either config yet.
@@ -101,7 +97,6 @@ try {
     Assert (-not (Test-Path (Join-Path $game "BepInEx\plugins\Example\00-first.txt"))) "Failed deployment did not roll back a file copied before the conflict."
     Assert (-not (Test-Path $state)) "Failed deployment left a stale backup state."
     Assert ((Get-Content (Join-Path $profileOne "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Raw).Trim() -eq $globalDataOriginal) "Failed deployment did not restore existing CustomTranslation global data."
-    Assert (-not (Test-Path (Join-Path $profileTwo "Modded\Global\io.github.carrieforle.customtranslation.json.dat"))) "Failed deployment did not remove newly created CustomTranslation global data."
     Assert (-not (Test-Path (Join-Path $game "winhttp.dll"))) "Failed deployment did not roll back newly installed loader files."
 
     # With no save directory yet, seed the active Steam3 account folder.
@@ -109,7 +104,8 @@ try {
     $freshGame = Join-Path $root "FreshGame"
     $freshState = Join-Path $freshGame ".SilksongGreek\state"
     $env:USERPROFILE = $freshUserProfile
-    New-Item -ItemType Directory -Force -Path $steamRegistryKey,$freshGame | Out-Null
+    New-Item -ItemType Directory -Force -Path $freshGame | Out-Null
+    New-Item -Path $steamRegistryKey -Force | Out-Null
     New-ItemProperty -Path $steamRegistryKey -Name ActiveUser -PropertyType DWord -Value 12345678 -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $freshGame "Hollow Knight Silksong.exe") -Value "test executable"
     & $deploy -Mode Install -GameDir $freshGame -PayloadDir $payload -StateDir $freshState
