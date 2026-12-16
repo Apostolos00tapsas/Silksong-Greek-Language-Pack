@@ -14,18 +14,17 @@ New-Item -ItemType Directory -Force -Path $buildRoot,$metadataRoot | Out-Null
 & (Join-Path $PSScriptRoot "Prepare-Release.ps1") -RepositoryRoot $repoRoot -OutputDirectory $payloadRoot
 & (Join-Path $PSScriptRoot "Stage-ResolvedPackages.ps1") -PackageDirectory $packageRoot -PayloadDirectory $payloadRoot
 
-$requiredPlugins = @(
-    "CarrieForle-CustomTranslation",
-    "CarrieForle-CustomFont",
-    "silksong_modding-I18N",
-    "silksong_modding-ModMenu",
-    "silksong_modding-DataManager",
-    "silksong_modding-UnityHelper"
+$requiredPluginDlls = @(
+    "CustomTranslation.dll",
+    "CustomFont.dll",
+    "Silksong.I18N.dll",
+    "Silksong.ModMenu.dll",
+    "Silksong.DataManager.dll",
+    "UnityHelper.dll"
 )
-foreach ($plugin in $requiredPlugins) {
-    $pluginDir = Join-Path $payloadRoot ("BepInEx\plugins\" + $plugin)
-    $dlls = @(Get-ChildItem -LiteralPath $pluginDir -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue)
-    if ($dlls.Count -eq 0) { throw "Required plugin DLL missing from final payload: $plugin" }
+$allPluginDlls = @(Get-ChildItem -LiteralPath (Join-Path $payloadRoot "BepInEx\plugins") -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue)
+foreach ($requiredDll in $requiredPluginDlls) {
+    if (-not ($allPluginDlls | Where-Object Name -eq $requiredDll)) { throw "Required plugin DLL missing from final payload: $requiredDll" }
 }
 foreach ($required in @("_loader\winhttp.dll","_loader\doorstop_config.ini","_loader\BepInEx\core\BepInEx.dll")) {
     if (-not (Test-Path -LiteralPath (Join-Path $payloadRoot $required) -PathType Leaf)) {
