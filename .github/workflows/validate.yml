@@ -39,6 +39,10 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-Deploy-Payload.ps1
 
+      - name: Test deployment under Windows PowerShell 5.1
+        shell: powershell
+        run: ./scripts/Test-Deploy-Payload.ps1
+
       - name: Validate release payload when present
         shell: pwsh
         run: |
