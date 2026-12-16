@@ -1,0 +1,17 @@
+# Build output
+/build/
+/dist/
+/release/
+/_artifacts/
+
+# Local payloads and game files (never commit game installation)
+/payload/BepInEx/
+/payload/doorstop_config.ini
+/payload/winhttp.dll
+/payload/.doorstop_version
+
+# Local tooling
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
