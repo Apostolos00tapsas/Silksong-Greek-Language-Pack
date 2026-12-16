@@ -16,9 +16,15 @@ try {
     $bepConfig = "[Logging.Console]" + $nl + "Enabled = true" + $nl + "[Logging.Disk]" + $nl + "Enabled = true" + $nl
     Set-Content -LiteralPath (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Value $fontConfig -NoNewline
     Set-Content -LiteralPath (Join-Path $game "BepInEx\config\BepInEx.cfg") -Value $bepConfig -NoNewline
+    New-Item -ItemType Directory -Force -Path (Join-Path $payload "_loader\BepInEx\core") | Out-Null
+    Set-Content -LiteralPath (Join-Path $payload "_loader\winhttp.dll") -Value "loader winhttp"
+    Set-Content -LiteralPath (Join-Path $payload "_loader\doorstop_config.ini") -Value "loader doorstop"
+    Set-Content -LiteralPath (Join-Path $payload "_loader\BepInEx\core\BepInEx.dll") -Value "loader core"
     Set-Content -LiteralPath (Join-Path $payload "BepInEx\plugins\Example\plugin.dll") -Value "greek pack plugin"
     Set-Content -LiteralPath (Join-Path $payload "BepInEx\plugins\Example\new-file.txt") -Value "owned file"
     & $deploy -Mode Install -GameDir $game -PayloadDir $payload -StateDir $state
+    Assert ((Get-Content (Join-Path $game "winhttp.dll") -Raw).Trim() -eq "loader winhttp") "Clean-install loader was not installed."
+    Assert ((Get-Content (Join-Path $game "BepInEx\core\BepInEx.dll") -Raw).Trim() -eq "loader core") "Clean-install BepInEx core was not installed."
     Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\plugin.dll") -Raw).Trim() -eq "greek pack plugin") "Payload file was not installed."
     Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\new-file.txt") -Raw).Trim() -eq "owned file") "New payload file was not installed."
     $fontAfter = Get-Content (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Raw
@@ -33,6 +39,7 @@ try {
     Assert ((Get-Content (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Raw).Trim() -eq $fontConfig.Trim()) "CustomFont config was not restored exactly."
     Assert ((Get-Content (Join-Path $game "BepInEx\config\BepInEx.cfg") -Raw).Trim() -eq $bepConfig.Trim()) "BepInEx config was not restored exactly."
     Assert (-not (Test-Path $state)) "Backup state was not cleaned after restore."
+    Assert (-not (Test-Path (Join-Path $game "winhttp.dll"))) "Newly installed loader was not removed on uninstall."
 
     # A clean BepInEx setup may not have generated either config yet.
     Remove-Item -LiteralPath (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg") -Force
@@ -47,15 +54,29 @@ try {
     Assert (-not (Test-Path (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg"))) "New CustomFont config was not removed on uninstall."
     Assert (-not (Test-Path (Join-Path $game "BepInEx\config\BepInEx.cfg"))) "New BepInEx config was not removed on uninstall."
 
+    # Existing complete loader installations must never be overwritten or removed.
+    New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\core") | Out-Null
+    Set-Content -LiteralPath (Join-Path $game "winhttp.dll") -Value "existing loader winhttp"
+    Set-Content -LiteralPath (Join-Path $game "doorstop_config.ini") -Value "existing loader doorstop"
+    Set-Content -LiteralPath (Join-Path $game "BepInEx\core\BepInEx.dll") -Value "existing loader core"
+    & $deploy -Mode Install -GameDir $game -PayloadDir $payload -StateDir $state
+    Assert ((Get-Content (Join-Path $game "winhttp.dll") -Raw).Trim() -eq "existing loader winhttp") "Existing loader was overwritten."
+    & $deploy -Mode Uninstall -GameDir $game -StateDir $state
+    Assert ((Get-Content (Join-Path $game "winhttp.dll") -Raw).Trim() -eq "existing loader winhttp") "Existing loader was removed on uninstall."
+    Remove-Item -LiteralPath (Join-Path $game "winhttp.dll"),(Join-Path $game "doorstop_config.ini"),(Join-Path $game "BepInEx\core\BepInEx.dll") -Force
+
     # Force a mid-deployment conflict after the first payload file was copied.
-    New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\plugins\Example\new-file.txt") | Out-Null
-    Set-Content -LiteralPath (Join-Path $game "BepInEx\plugins\Example\new-file.txt\keep.txt") -Value "unrelated user data"
+    New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\plugins\Example\zz-conflict.txt") | Out-Null
+    Set-Content -LiteralPath (Join-Path $game "BepInEx\plugins\Example\zz-conflict.txt\keep.txt") -Value "unrelated user data"
+    Set-Content -LiteralPath (Join-Path $payload "BepInEx\plugins\Example\00-first.txt") -Value "first deployment file"
+    Set-Content -LiteralPath (Join-Path $payload "BepInEx\plugins\Example\zz-conflict.txt") -Value "must conflict"
     $failedAsExpected = $false
     try { & $deploy -Mode Install -GameDir $game -PayloadDir $payload -StateDir $state }
     catch { $failedAsExpected = $true }
     Assert ($failedAsExpected) "Deployment conflict did not fail as expected."
     Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\plugin.dll") -Raw).Trim() -eq "original plugin") "Failed deployment did not roll back an overwritten file."
-    Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\new-file.txt\keep.txt") -Raw).Trim() -eq "unrelated user data") "Failed deployment damaged unrelated user data."
+    Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\zz-conflict.txt\keep.txt") -Raw).Trim() -eq "unrelated user data") "Failed deployment damaged unrelated user data."
+    Assert (-not (Test-Path (Join-Path $game "BepInEx\plugins\Example\00-first.txt"))) "Failed deployment did not roll back a file copied before the conflict."
     Assert (-not (Test-Path $state)) "Failed deployment left a stale backup state."
     Write-Host "Install/backup/config/rollback/uninstall integration test passed."
 }
