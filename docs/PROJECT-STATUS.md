@@ -15,8 +15,9 @@
 - [ ] Verify the exact BepInExPack Silksong archive license/notice and Noto Serif font source/license package. Thunderstore confirms the active package is `silksong_modding/BepInExPack_Silksong` 1.0.3; its bundled BepInEx is 5.4.23.4, older than the developer's installed 5.4.23.6, so the installer must preserve an existing loader.
 - [ ] Test Thunderstore dependency resolution and ensure tested root pins (I18N 1.0.3 and UnityHelper 1.2.0) are not overwritten by older transitive dependency declarations.
 - [x] Added a Thunderstore package staging script that preserves each package's `BepInEx` subdirectory structure, places root DLLs in per-package plugin folders, rejects conflicting files, and deliberately skips the older loader package.
-- [ ] Execute the staging script against real downloaded archives and confirm each required plugin's exact folder/DLL layout.
-- [x] Implemented transactional file deployment with per-file backups, ownership manifest, path traversal checks, rollback on failure, and ownership-aware uninstall/restore.
+- [ ] Execute the staging script against real downloaded archives and confirm each required plugin's exact folder/DLL layout. The current CI validates PowerShell syntax; archive-layout verification remains outstanding.
+- [x] Implemented transactional file deployment with per-file backups, ownership manifest, path traversal checks, rollback on failure, and ownership-aware uninstall/restore. Missing backup files now stop uninstall rather than silently discarding recovery data.
+- [x] Windows CI integration test covers overwriting/restoring existing files, removing newly installed files, exact config restoration, creating configs on clean installs, and rollback after a mid-install file/directory conflict.
 - [x] Installer detects the default Steam library path from the Steam registry and validates the selected folder contains the game executable.
 - [ ] Add Steam secondary-library discovery through `libraryfolders.vdf` and validate supported game build.
 - [x] Deployment applies the known CustomFont settings (`EffectedByLanguage`, scale `0.75`) when its config exists, and disables the BepInEx console while preserving disk logging when its config exists.
