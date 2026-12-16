@@ -18,7 +18,9 @@ jobs:
             "scripts/Prepare-Release.ps1",
             "scripts/Deploy-Payload.ps1",
             "scripts/Test-Deploy-Payload.ps1",
-            "scripts/Stage-ResolvedPackages.ps1"
+            "scripts/Stage-ResolvedPackages.ps1",
+            "scripts/Test-Stage-ResolvedPackages.ps1",
+            "scripts/Build-Release.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
@@ -42,6 +44,14 @@ jobs:
       - name: Test deployment under Windows PowerShell 5.1
         shell: powershell
         run: ./scripts/Test-Deploy-Payload.ps1
+
+      - name: Test Thunderstore package staging
+        shell: pwsh
+        run: ./scripts/Test-Stage-ResolvedPackages.ps1
+
+      - name: Test Thunderstore package staging under Windows PowerShell 5.1
+        shell: powershell
+        run: ./scripts/Test-Stage-ResolvedPackages.ps1
 
       - name: Validate release payload when present
         shell: pwsh
