@@ -13,8 +13,8 @@ $skipped = [Collections.Generic.List[string]]::new()
 function Get-RelativePathCompat([string]$BasePath,[string]$TargetPath) {
     $baseFull = [IO.Path]::GetFullPath($BasePath).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     $targetFull = [IO.Path]::GetFullPath($TargetPath)
-    $baseUri = New-Object System.Uri($baseFull)
-    $targetUri = New-Object System.Uri($targetFull)
+    $baseUri = [System.Uri]::new($baseFull)
+    $targetUri = [System.Uri]::new($targetFull)
     return [Uri]::UnescapeDataString($baseUri.MakeRelativeUri($targetUri).ToString()).Replace('/', [IO.Path]::DirectorySeparatorChar)
 }
 function Copy-Checked([string]$Source,[string]$Destination) {
@@ -36,7 +36,7 @@ foreach ($package in $packageDirs) {
         foreach ($required in @("winhttp.dll", "doorstop_config.ini", "BepInEx\core\BepInEx.dll")) {
             if (-not (Test-Path -LiteralPath (Join-Path $packRoot $required) -PathType Leaf)) { throw "Required loader file missing from $($package.Name): $required" }
         }
-        foreach ($item in @(Get-ChildItem -LiteralPath $packRoot -File -Recurse)) {
+        foreach ($item in @(Get-ChildItem -LiteralPath $packRoot -File -Recurse -Force)) {
             $relative = Get-RelativePathCompat $packRoot $item.FullName
             if ($relative -notmatch '^(BepInEx[\\/]|winhttp\.dll$|doorstop_config\.ini$|\.doorstop_version$)') { continue }
             $target = Join-Path (Join-Path $PayloadDirectory "_loader") $relative
