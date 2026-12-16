@@ -6,6 +6,7 @@ $apiBase = "https://thunderstore.io/api/experimental/package"
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 $cache = Join-Path $Destination ".cache"
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
+Get-ChildItem -LiteralPath $Destination -Force | Where-Object Name -ne ".cache" | Remove-Item -Recurse -Force
 
 # These versions were verified together in the developer's working Silksong install.
 # Explicit root pins take precedence over older transitive dependency declarations.
@@ -32,7 +33,7 @@ function Parse-PackageSpec([string]$Spec) {
   $version = $parts[2]
   # Older packages still declare the deprecated BepInEx namespace. Resolve
   # those requests to the maintained Silksong-specific pack pinned above.
-  if ($namespace -eq "BepInEx" -and $name -eq "BepInExPack_Silksong") {
+  if ($namespace -eq "BepInEx" -and $name -in @("BepInExPack_Silksong","BepInExPack")) {
     $namespace = "silksong_modding"
     $name = "BepInExPack_Silksong"
     $version = "1.0.3"
