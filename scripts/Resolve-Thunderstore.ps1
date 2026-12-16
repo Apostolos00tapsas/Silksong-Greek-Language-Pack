@@ -55,7 +55,7 @@ while ($queue.Count -gt 0) {
   }
   if ($resolved.ContainsKey($spec)) { continue }
   if ($selectedByPackage.ContainsKey($packageKey) -and $selectedByPackage[$packageKey] -ne $spec) {
-    throw "Dependency version conflict for $packageKey: $($selectedByPackage[$packageKey]) versus $spec. Add a tested explicit root pin or reconcile the package set."
+    throw "Dependency version conflict for ${packageKey}: $($selectedByPackage[$packageKey]) versus $spec. Add a tested explicit root pin or reconcile the package set."
   }
   $selectedByPackage[$packageKey] = $spec
 
