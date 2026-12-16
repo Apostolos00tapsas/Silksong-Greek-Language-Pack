@@ -46,6 +46,17 @@ try {
     & $deploy -Mode Uninstall -GameDir $game -StateDir $state
     Assert (-not (Test-Path (Join-Path $game "BepInEx\config\io.github.carrieforle.customfont.cfg"))) "New CustomFont config was not removed on uninstall."
     Assert (-not (Test-Path (Join-Path $game "BepInEx\config\BepInEx.cfg"))) "New BepInEx config was not removed on uninstall."
+
+    # Force a mid-deployment conflict after the first payload file was copied.
+    New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\plugins\Example\new-file.txt") | Out-Null
+    Set-Content -LiteralPath (Join-Path $game "BepInEx\plugins\Example\new-file.txt\keep.txt") -Value "unrelated user data"
+    $failedAsExpected = $false
+    try { & $deploy -Mode Install -GameDir $game -PayloadDir $payload -StateDir $state }
+    catch { $failedAsExpected = $true }
+    Assert ($failedAsExpected) "Deployment conflict did not fail as expected."
+    Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\plugin.dll") -Raw).Trim() -eq "original plugin") "Failed deployment did not roll back an overwritten file."
+    Assert ((Get-Content (Join-Path $game "BepInEx\plugins\Example\new-file.txt\keep.txt") -Raw).Trim() -eq "unrelated user data") "Failed deployment damaged unrelated user data."
+    Assert (-not (Test-Path $state)) "Failed deployment left a stale backup state."
     Write-Host "Install/backup/config/rollback/uninstall integration test passed."
 }
 finally {
