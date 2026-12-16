@@ -33,8 +33,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 ; The payload is staged to the installer's temporary directory. The deploy
 ; script alone writes into the selected game folder after making backups.
-Source: "..\..\build\payload\*"; DestDir: "{tmp}\SilksongGreekPayload"; Flags: recursesubdirs createallsubdirs deleteafterinstall
+Source: "..\..\build\payload\*"; DestDir: "{tmp}\SilksongGreekPayload"; Flags: recursesubdirs createallsubdirs
 Source: "..\..\scripts\Deploy-Payload.ps1"; DestDir: "{app}\.SilksongGreek"; Flags: ignoreversion
+Source: "..\..\build\metadata\THIRD-PARTY-MANIFEST.json"; DestDir: "{app}\.SilksongGreek"; Flags: ignoreversion
+Source: "..\..\build\metadata\THIRD-PARTY-STAGING.json"; DestDir: "{app}\.SilksongGreek"; Flags: ignoreversion
+Source: "..\..\docs\THIRD-PARTY-NOTICES.md"; DestDir: "{app}\.SilksongGreek"; DestName: "THIRD-PARTY-NOTICES.md"; Flags: ignoreversion
+Source: "..\..\licenses\*"; DestDir: "{app}\.SilksongGreek\licenses"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Code]
 var
@@ -48,13 +52,52 @@ end;
 
 function GetGameDir(Param: string): string;
 var
-  SteamPath: string;
+  SteamPath, LibraryFile, LineText, LibraryPath, Candidate: string;
+  Lines: TArrayOfString;
+  I, P, P2: Integer;
 begin
   Result := '';
   if RegQueryStringValue(HKCU, 'Software\Valve\Steam', 'SteamPath', SteamPath) then
-    Result := AddBackslash(NormalizeSteamPath(SteamPath)) + 'steamapps\common\Hollow Knight Silksong';
-  if (Result = '') or not DirExists(Result) then
-    Result := ExpandConstant('{autopf}\Steam\steamapps\common\Hollow Knight Silksong');
+  begin
+    SteamPath := NormalizeSteamPath(SteamPath);
+    Candidate := AddBackslash(SteamPath) + 'steamapps\common\Hollow Knight Silksong';
+    if IsValidGameDir(Candidate) then
+    begin
+      Result := Candidate;
+      exit;
+    end;
+    LibraryFile := AddBackslash(SteamPath) + 'steamapps\libraryfolders.vdf';
+    if LoadStringsFromFile(LibraryFile, Lines) then
+    begin
+      for I := 0 to GetArrayLength(Lines) - 1 do
+      begin
+        LineText := Trim(Lines[I]);
+        P := Pos('"path"', LineText);
+        if P > 0 then
+        begin
+          LineText := Copy(LineText, P + 6, MaxInt);
+          P := Pos('"', LineText);
+          if P > 0 then
+          begin
+            LineText := Copy(LineText, P + 1, MaxInt);
+            P2 := Pos('"', LineText);
+            if P2 > 0 then
+            begin
+              LibraryPath := Copy(LineText, 1, P2 - 1);
+              StringChangeEx(LibraryPath, '\\', '\', True);
+              Candidate := AddBackslash(NormalizeSteamPath(LibraryPath)) + 'steamapps\common\Hollow Knight Silksong';
+              if IsValidGameDir(Candidate) then
+              begin
+                Result := Candidate;
+                exit;
+              end;
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+  Result := ExpandConstant('{autopf}\Steam\steamapps\common\Hollow Knight Silksong');
 end;
 
 function IsValidGameDir(Path: string): Boolean;
@@ -86,11 +129,30 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
   Params: string;
-  PowerShell: string;
+  PowerShell, ExistingScript, ExistingManifest: string;
 begin
+  PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+  ExistingScript := ExpandConstant('{app}\.SilksongGreek\Deploy-Payload.ps1');
+  ExistingManifest := ExpandConstant('{app}\.SilksongGreek\state\manifest.json');
+
+  if CurStep = ssInstall then
+  begin
+    if FileExists(ExistingManifest) then
+    begin
+      if not FileExists(ExistingScript) then
+        RaiseException('An earlier installation backup was found but its restore script is missing. Restore it manually before continuing.');
+      Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExistingScript +
+        '" -Mode Uninstall -GameDir "' + ExpandConstant('{app}') + '" -StateDir "' +
+        ExpandConstant('{app}\.SilksongGreek\state') + '"';
+      if not Exec(PowerShell, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+        RaiseException('Could not restore the previous version. Upgrade has been stopped.');
+      if ResultCode <> 0 then
+        RaiseException('Previous version could not be restored. Upgrade has been stopped to protect the game files.');
+    end;
+  end;
+
   if CurStep = ssPostInstall then
   begin
-    PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
     Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
       ExpandConstant('{app}\.SilksongGreek\Deploy-Payload.ps1') + '" -Mode Install -GameDir "' +
       ExpandConstant('{app}') + '" -PayloadDir "' + ExpandConstant('{tmp}\SilksongGreekPayload') +
