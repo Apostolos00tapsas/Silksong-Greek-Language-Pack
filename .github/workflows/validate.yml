@@ -17,7 +17,8 @@ jobs:
             "scripts/Resolve-Thunderstore.ps1",
             "scripts/Prepare-Release.ps1",
             "scripts/Deploy-Payload.ps1",
-            "scripts/Test-Deploy-Payload.ps1"
+            "scripts/Test-Deploy-Payload.ps1",
+            "scripts/Stage-ResolvedPackages.ps1"
           )
           foreach ($file in $files) {
             $tokens = $null
