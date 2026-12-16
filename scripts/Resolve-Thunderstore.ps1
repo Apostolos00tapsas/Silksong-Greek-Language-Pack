@@ -112,6 +112,11 @@ while ($queue.Count -gt 0) {
   Get-ChildItem -LiteralPath $extract -Force |
     Where-Object { $_.Name -notin @("manifest.json","README.md","CHANGELOG.md","icon.png") } |
     Copy-Item -Destination $packageDir -Recurse -Force
+  Copy-Item -LiteralPath $manifestPath -Destination (Join-Path $packageDir "THUNDERSTORE-MANIFEST.json") -Force
+  $readmePath = Join-Path $extract "README.md"
+  if (Test-Path -LiteralPath $readmePath -PathType Leaf) {
+    Copy-Item -LiteralPath $readmePath -Destination (Join-Path $packageDir "THUNDERSTORE-README.md") -Force
+  }
 
   $resolved[$spec] = [ordered]@{
     package = $spec
