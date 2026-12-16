@@ -20,7 +20,7 @@ internal static class Program
 internal sealed class ManagerForm : Form
 {
     private readonly Color bg = Color.FromArgb(18, 20, 29);
-    private readonly Color panel = Color.FromArgb(29, 33, 46);
+    private readonly Color panel = Color.FromArgb(22, 29, 44);
     private readonly Color muted = Color.FromArgb(157, 165, 185);
     private readonly TextBox gamePath = new() { ReadOnly = true, BorderStyle = BorderStyle.FixedSingle };
     private readonly Label status = new() { AutoSize = true, Font = new Font("Segoe UI Semibold", 10F) };
@@ -42,6 +42,7 @@ internal sealed class ManagerForm : Form
         BackColor = bg;
         ForeColor = Color.White;
         Font = new Font("Segoe UI", 9.5F);
+        LoadWallpaper();
         BuildUi();
         gamePath.Text = FindGameDirectory() ?? "";
         RefreshStatus();
@@ -51,7 +52,7 @@ internal sealed class ManagerForm : Form
 
     private void BuildUi()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(26), ColumnCount = 1, RowCount = 6 };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(24), ColumnCount = 1, RowCount = 6, BackColor = Color.Transparent };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 112));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
@@ -60,9 +61,9 @@ internal sealed class ManagerForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
         Controls.Add(root);
 
-        var header = new Panel { Dock = DockStyle.Fill };
-        var title = new Label { Text = "SILKSONG", Font = new Font("Segoe UI Black", 25F), ForeColor = Color.White, AutoSize = true, Location = new Point(0, 0) };
-        var subtitle = new Label { Text = "GREEK LANGUAGE MANAGER", Font = new Font("Segoe UI Semibold", 9F), ForeColor = muted, AutoSize = true, Location = new Point(3, 48) };
+        var header = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        var title = new Label { Text = "SILKSONG", Font = new Font("Segoe UI Black", 25F), ForeColor = Color.FromArgb(248, 235, 211), AutoSize = true, Location = new Point(0, 0) };
+        var subtitle = new Label { Text = "GREEK LANGUAGE MANAGER", Font = new Font("Segoe UI Semibold", 9F), ForeColor = Color.FromArgb(210, 177, 119), AutoSize = true, Location = new Point(3, 48) };
         var version = new Label { Text = "v0.2.0", ForeColor = muted, AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
         header.Controls.AddRange(new Control[] { title, subtitle, version });
         header.Resize += (_, _) => version.Location = new Point(header.ClientSize.Width - version.Width, 12);
@@ -75,7 +76,7 @@ internal sealed class ManagerForm : Form
         pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         pathRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
         gamePath.Dock = DockStyle.Fill; gamePath.BackColor = Color.FromArgb(20, 23, 33); gamePath.ForeColor = Color.White; gamePath.Margin = new Padding(0, 4, 10, 0);
-        StyleButton(browse, Color.FromArgb(58, 65, 85)); browse.Dock = DockStyle.Fill; browse.Click += (_, _) => BrowseGame();
+        StyleButton(browse, Color.FromArgb(38, 48, 67), Color.FromArgb(190, 160, 112)); browse.Dock = DockStyle.Fill; browse.Click += (_, _) => BrowseGame();
         pathRow.Controls.Add(gamePath, 0, 0); pathRow.Controls.Add(browse, 1, 0);
         gameCard.Controls.Add(pathRow); gameCard.Controls.Add(gameTitle);
         root.Controls.Add(gameCard, 0, 1);
@@ -86,11 +87,11 @@ internal sealed class ManagerForm : Form
         stateCard.Controls.Add(status); stateCard.Controls.Add(stateCaption);
         root.Controls.Add(stateCard, 0, 2);
 
-        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(0, 12, 0, 8) };
+        var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Padding = new Padding(0, 12, 0, 8), BackColor = Color.Transparent };
         for (int i = 0; i < 3; i++) actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.333F));
-        StyleButton(install, Color.FromArgb(45, 145, 105));
-        StyleButton(uninstall, Color.FromArgb(150, 67, 77));
-        StyleButton(reinstall, Color.FromArgb(67, 91, 145));
+        StyleButton(install, Color.FromArgb(126, 48, 62), Color.FromArgb(222, 157, 145));
+        StyleButton(uninstall, Color.FromArgb(45, 54, 72), Color.FromArgb(133, 153, 177));
+        StyleButton(reinstall, Color.FromArgb(126, 91, 53), Color.FromArgb(225, 190, 128));
         install.Click += async (_, _) => await RunAction("Install", false);
         uninstall.Click += async (_, _) => await RunAction("Uninstall", false);
         reinstall.Click += async (_, _) => await RunAction("Reinstall", true);
@@ -103,7 +104,7 @@ internal sealed class ManagerForm : Form
         logCard.Controls.Add(log); logCard.Controls.Add(logTitle);
         root.Controls.Add(logCard, 0, 4);
 
-        var footer = new Panel { Dock = DockStyle.Fill };
+        var footer = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
         progress.Dock = DockStyle.Left; progress.Width = 210;
         var thanks = new Label { Text = "A heartfelt thank you to Team Cherry\nfor the beautiful world and unforgettable experience you have given us.", ForeColor = Color.FromArgb(190, 177, 143), Font = new Font("Segoe UI", 8F, FontStyle.Italic), AutoSize = false, TextAlign = ContentAlignment.MiddleRight, Anchor = AnchorStyles.Right | AnchorStyles.Bottom, Width = 430, Height = 48 };
         footer.Controls.Add(progress); footer.Controls.Add(thanks);
@@ -111,10 +112,21 @@ internal sealed class ManagerForm : Form
         root.Controls.Add(footer, 0, 5);
     }
 
-    private Panel Card() => new() { Dock = DockStyle.Fill, BackColor = panel, Margin = new Padding(0, 5, 0, 5) };
-    private static void StyleButton(Button b, Color color)
+    private void LoadWallpaper()
     {
-        b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.ForeColor = Color.White;
+        var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("SilksongGreekManager.Resources.silksong-wallpaper.jpg");
+        if (stream is null) return;
+        using (stream) BackgroundImage = new Bitmap(stream);
+        BackgroundImageLayout = ImageLayout.Stretch;
+    }
+
+    private Panel Card() => new() { Dock = DockStyle.Fill, BackColor = panel, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 5, 0, 5) };
+    private static void StyleButton(Button b, Color color, Color accent)
+    {
+        b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 1; b.FlatAppearance.BorderColor = accent;
+        b.FlatAppearance.MouseOverBackColor = ControlPaint.Light(color, 0.12F);
+        b.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(color, 0.12F);
+        b.ForeColor = Color.FromArgb(250, 243, 229);
         b.BackColor = color; b.Font = new Font("Segoe UI Semibold", 9.5F); b.Cursor = Cursors.Hand;
         b.Margin = new Padding(5, 4, 5, 4); b.Height = 44;
     }
