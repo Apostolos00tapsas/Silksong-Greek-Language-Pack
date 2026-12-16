@@ -10,6 +10,13 @@ $pluginRoot = Join-Path $PayloadDirectory "BepInEx\plugins"
 $staged = [Collections.Generic.List[string]]::new()
 $skipped = [Collections.Generic.List[string]]::new()
 
+function Get-RelativePathCompat([string]$BasePath,[string]$TargetPath) {
+    $baseFull = [IO.Path]::GetFullPath($BasePath).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $targetFull = [IO.Path]::GetFullPath($TargetPath)
+    $baseUri = New-Object System.Uri($baseFull)
+    $targetUri = New-Object System.Uri($targetFull)
+    return [Uri]::UnescapeDataString($baseUri.MakeRelativeUri($targetUri).ToString()).Replace('/', [IO.Path]::DirectorySeparatorChar)
+}
 function Copy-Checked([string]$Source,[string]$Destination) {
     $parent = Split-Path -Parent $Destination
     New-Item -ItemType Directory -Force -Path $parent | Out-Null
@@ -31,7 +38,7 @@ foreach ($package in $packageDirs) {
     if (Test-Path -LiteralPath $bepInExRoot -PathType Container) {
         $items = @(Get-ChildItem -LiteralPath $bepInExRoot -File -Recurse)
         foreach ($item in $items) {
-            $relative = [IO.Path]::GetRelativePath([IO.Path]::GetFullPath($package.FullName), $item.FullName)
+            $relative = (Get-RelativePathCompat $package.FullName $item.FullName)
             $target = Join-Path $PayloadDirectory $relative
             Copy-Checked -Source $item.FullName -Destination $target
             $staged.Add($relative)
@@ -43,10 +50,10 @@ foreach ($package in $packageDirs) {
             continue
         }
         foreach ($dll in $dlls) {
-            $relative = [IO.Path]::GetRelativePath($package.FullName, $dll.FullName)
+            $relative = (Get-RelativePathCompat $package.FullName $dll.FullName)
             $target = Join-Path (Join-Path $pluginRoot $package.Name) $relative
             Copy-Checked -Source $dll.FullName -Destination $target
-            $staged.Add([IO.Path]::GetRelativePath($PayloadDirectory, $target))
+            $staged.Add((Get-RelativePathCompat $PayloadDirectory $target))
         }
     }
 }
