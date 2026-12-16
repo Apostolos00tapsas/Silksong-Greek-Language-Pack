@@ -57,7 +57,7 @@ function Get-SaveRoots {
             } else { throw "Required backup is missing; refusing to discard the ownership manifest: $($item.Path)" }
         } elseif (Test-Path -LiteralPath $target -PathType Leaf) { Remove-Item -LiteralPath $target -Force }
     }
-    foreach ($external in @($manifest.ExternalFiles)) {
+    foreach ($external in @($manifest.ExternalFiles | Where-Object { $null -ne $_ })) {
         $target = Get-SafeSaveTarget ([string]$external.Path)
         if ($external.Existed) {
             $backup = Get-SafeTargetFromBackup ([string]$external.BackupPath)
@@ -71,11 +71,11 @@ function Get-SaveRoots {
             Remove-Item -LiteralPath $target -Force
         }
         $globalDir = Split-Path -Parent $target
-        if (Test-Path -LiteralPath $globalDir -PathType Container -and @(Get-ChildItem -LiteralPath $globalDir -Force).Count -eq 0) {
+        if ((Test-Path -LiteralPath $globalDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $globalDir -Force).Count -eq 0)) {
             Remove-Item -LiteralPath $globalDir -Force
         }
         $moddedDir = Split-Path -Parent $globalDir
-        if (Test-Path -LiteralPath $moddedDir -PathType Container -and @(Get-ChildItem -LiteralPath $moddedDir -Force).Count -eq 0) {
+        if ((Test-Path -LiteralPath $moddedDir -PathType Container) -and (@(Get-ChildItem -LiteralPath $moddedDir -Force).Count -eq 0)) {
             Remove-Item -LiteralPath $moddedDir -Force
         }
     }
