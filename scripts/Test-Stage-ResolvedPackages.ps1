@@ -1,0 +1,45 @@
+[CmdletBinding()]
+param()
+$ErrorActionPreference = "Stop"
+$root = Join-Path ([IO.Path]::GetTempPath()) ("SGP-Stage-Test-" + [guid]::NewGuid().ToString("N"))
+$packages = Join-Path $root "Resolved Packages"
+$payload = Join-Path $root "Game Payload"
+function Assert([bool]$Condition,[string]$Message) { if (-not $Condition) { throw $Message } }
+try {
+    $loader = Join-Path $packages "silksong_modding-BepInExPack_Silksong\BepInExPack"
+    New-Item -ItemType Directory -Force -Path (Join-Path $loader "BepInEx\core") | Out-Null
+    Set-Content -LiteralPath (Join-Path $loader "winhttp.dll") -Value "loader"
+    Set-Content -LiteralPath (Join-Path $loader "doorstop_config.ini") -Value "doorstop"
+    Set-Content -LiteralPath (Join-Path $loader ".doorstop_version") -Value "4"
+    Set-Content -LiteralPath (Join-Path $loader "BepInEx\core\BepInEx.dll") -Value "core"
+
+    $plugins = @(
+        "CarrieForle-CustomTranslation",
+        "CarrieForle-CustomFont",
+        "silksong_modding-I18N",
+        "silksong_modding-ModMenu",
+        "silksong_modding-DataManager",
+        "silksong_modding-UnityHelper"
+    )
+    foreach ($plugin in $plugins) {
+        $pluginDir = Join-Path $packages ($plugin + "\BepInEx\plugins\" + $plugin)
+        New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
+        Set-Content -LiteralPath (Join-Path $pluginDir ($plugin + ".dll")) -Value "plugin $plugin"
+    }
+
+    & (Join-Path $PSScriptRoot "Stage-ResolvedPackages.ps1") -PackageDirectory $packages -PayloadDirectory $payload
+
+    Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\winhttp.dll")) "Loader winhttp.dll was not staged."
+    Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\BepInEx\core\BepInEx.dll")) "BepInEx core was not staged."
+    Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\.doorstop_version")) "Hidden Doorstop version marker was not staged."
+    foreach ($plugin in $plugins) {
+        $dll = Join-Path $payload ("BepInEx\plugins\" + $plugin + "\" + $plugin + ".dll")
+        Assert (Test-Path -LiteralPath $dll) "Plugin DLL was not staged: $plugin"
+    }
+    Assert (Test-Path -LiteralPath (Join-Path $packages "THIRD-PARTY-STAGING.json")) "Staging manifest was not written beside resolved packages."
+    Assert (-not (Test-Path -LiteralPath (Join-Path $payload "THIRD-PARTY-STAGING.json"))) "Staging metadata leaked into the game payload."
+    Write-Host "Resolved package layout and loader staging test passed."
+}
+finally {
+    if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+}
