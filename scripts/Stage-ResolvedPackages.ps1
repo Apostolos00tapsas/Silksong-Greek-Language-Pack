@@ -31,7 +31,18 @@ function Copy-Checked([string]$Source,[string]$Destination) {
 $packageDirs = @(Get-ChildItem -LiteralPath $PackageDirectory -Directory | Where-Object Name -ne ".cache")
 foreach ($package in $packageDirs) {
     if ($package.Name -match 'BepInExPack_Silksong') {
-        $skipped.Add("$($package.Name): loader package is deliberately not copied over an existing game installation.")
+        $packRoot = Join-Path $package.FullName "BepInExPack"
+        if (-not (Test-Path -LiteralPath $packRoot -PathType Container)) { throw "BepInExPack folder is missing from loader package $($package.Name)." }
+        foreach ($required in @("winhttp.dll", "doorstop_config.ini", "BepInEx\core\BepInEx.dll")) {
+            if (-not (Test-Path -LiteralPath (Join-Path $packRoot $required) -PathType Leaf)) { throw "Required loader file missing from $($package.Name): $required" }
+        }
+        foreach ($item in @(Get-ChildItem -LiteralPath $packRoot -File -Recurse)) {
+            $relative = Get-RelativePathCompat $packRoot $item.FullName
+            if ($relative -notmatch '^(BepInEx[\\/]|winhttp\.dll$|doorstop_config\.ini$|\.doorstop_version$)') { continue }
+            $target = Join-Path (Join-Path $PayloadDirectory "_loader") $relative
+            Copy-Checked -Source $item.FullName -Destination $target
+            $staged.Add(("_loader\" + $relative))
+        }
         continue
     }
     $bepInExRoot = Join-Path $package.FullName "BepInEx"
