@@ -36,6 +36,9 @@ jobs:
           path: |
             build/resolved-packages/THIRD-PARTY-MANIFEST.json
             build/resolved-packages/THIRD-PARTY-STAGING.json
+            build/resolved-packages/**/LICENSE*
+            build/resolved-packages/**/COPYING*
+            build/resolved-packages/**/NOTICE*
             build/dependency-payload/**
           if-no-files-found: error
           retention-days: 30
