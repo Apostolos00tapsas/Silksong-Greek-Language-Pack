@@ -1,0 +1,23 @@
+name: Validate project
+on:
+  pull_request:
+  push:
+    branches: [main, setup/installer-foundation]
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release payload when present
+        shell: pwsh
+        run: |
+          if (Test-Path "payload/translation/EL/entry.json") {
+            ./scripts/Prepare-Release.ps1
+          } else {
+            Write-Host "Translation payload not committed yet; release build remains gated."
+          }
+      - name: Check installer source exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "installer/inno-setup/SilksongGreek.iss")) { throw "Inno Setup source missing." }
+          if (-not (Test-Path "scripts/Resolve-Thunderstore.ps1")) { throw "Dependency resolver missing." }
