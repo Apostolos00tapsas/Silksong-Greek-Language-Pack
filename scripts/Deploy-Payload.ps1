@@ -206,6 +206,7 @@ try {
     $bepText = Set-IniSetting $bepText "Logging.Disk" "Enabled" "true"
     Set-Content -LiteralPath $bepConfig -Value $bepText -Encoding UTF8
     $saveRoots = @(Get-SaveRoots)
+    $languagePreselected = $saveRoots.Count -gt 0
     if ($saveRoots.Count -eq 0) {
         Write-Warning "No existing Silksong save profile was found. The Greek language will need to be selected once after the game creates its first save profile."
     }
@@ -241,9 +242,12 @@ try {
         $saveIndex++
     }
 
-    $manifest = [pscustomobject]@{Product="Silksong Greek Language Pack";Version="0.1.0";InstalledAtUtc=[DateTime]::UtcNow.ToString("o");Files=@($records);Directories=@($directories);ExternalFiles=@($externalRecords)}
+    $manifest = [pscustomobject]@{Product="Silksong Greek Language Pack";Version="0.1.0";InstalledAtUtc=[DateTime]::UtcNow.ToString("o");Files=@($records);Directories=@($directories);ExternalFiles=@($externalRecords);LanguagePreselected=$languagePreselected}
     New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
     $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    if (-not $languagePreselected) {
+        Set-Content -LiteralPath (Join-Path $StateDir "language-selection-pending.txt") -Value "Start Steam and run the installer again, or select EL once in the game language menu."
+    }
     Write-Host "Payload installed. Backup manifest: $manifestPath"
 }
 catch {
