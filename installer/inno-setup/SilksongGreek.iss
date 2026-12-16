@@ -36,9 +36,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "..\..\build\payload\*"; DestDir: "{tmp}\SilksongGreekPayload"; Flags: recursesubdirs createallsubdirs deleteafterinstall
 Source: "..\..\scripts\Deploy-Payload.ps1"; DestDir: "{app}\.SilksongGreek"; Flags: ignoreversion
 
-[UninstallRun]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\.SilksongGreek\Deploy-Payload.ps1"" -Mode Uninstall -GameDir ""{app}"" -StateDir ""{app}\.SilksongGreek\state"""; Flags: runhidden waituntilterminated; RunOnceId: "SilksongGreekRestore"
-
 [Code]
 var
   ValidationError: string;
@@ -102,5 +99,24 @@ begin
       RaiseException('Could not start the deployment script. No payload was installed.');
     if ResultCode <> 0 then
       RaiseException('Installation failed. The deployment script attempted to restore the previous files. Check the installer log for details.');
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+  Params: string;
+  PowerShell: string;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    PowerShell := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
+    Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+      ExpandConstant('{app}\.SilksongGreek\Deploy-Payload.ps1') + '" -Mode Uninstall -GameDir "' +
+      ExpandConstant('{app}') + '" -StateDir "' + ExpandConstant('{app}\.SilksongGreek\state') + '"';
+    if not Exec(PowerShell, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      RaiseException('Could not start restore. Uninstallation has been stopped to protect the existing game files.');
+    if ResultCode <> 0 then
+      RaiseException('Restore failed. Uninstallation has been stopped; your backup files remain in .SilksongGreek\\state.');
   end;
 end;
