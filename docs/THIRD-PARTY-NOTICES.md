@@ -1,21 +1,21 @@
 # Third-party notices and redistribution review
 
-This project resolves pinned Thunderstore packages and their declared dependencies. The exact upstream license files were checked in the upstream repositories for the components listed below. Keep the corresponding license text with any redistributed binaries.
+This project resolves pinned Thunderstore packages and their declared dependencies. License texts are retained under `licenses/`. The exact upstream license files were checked in the upstream repositories for the components listed below.
 
 ## Known upstream projects
 
 | Component | Upstream | License / status |
 |---|---|---|
-| CustomTranslation 0.2.0 | https://github.com/CarrieForle/CustomTranslationSilksong | MIT (upstream LICENSE checked). |
-| CustomFont 0.1.1 | https://github.com/CarrieForle/CustomFontSilksong | MIT (upstream LICENSE checked). |
-| I18N 1.0.3 | https://github.com/silksong-modding/Silksong.I18N | EUPL-1.2 (upstream LICENSE checked). |
-| UnityHelper 1.2.0 | https://github.com/silksong-modding/Silksong.UnityHelper | EUPL-1.2 (upstream LICENSE checked). |
-| DataManager 1.2.2 | https://github.com/silksong-modding/Silksong.DataManager | EUPL-1.2 (upstream LICENSE checked). |
-| ModMenu 1.0.0 | https://git.silksong-modding.org/silksong-modding/Silksong.ModMenu | EUPL-1.2 (upstream LICENSE checked). |
-| WavLib 1.1.1 (transitive dependency) | https://github.com/SFGrenade/WavLib | EUPL-1.2 (upstream LICENSE checked). |
-| BepInEx framework | https://github.com/BepInEx/BepInEx | LGPL-2.1; preserve its license and notices. |
+| CustomTranslation 0.2.0 | https://github.com/CarrieForle/CustomTranslationSilksong | MIT; see `licenses/MIT-CarrieForle.txt`. |
+| CustomFont 0.1.1 | https://github.com/CarrieForle/CustomFontSilksong | MIT; see `licenses/MIT-CarrieForle.txt`. |
+| I18N 1.0.3 | https://github.com/silksong-modding/Silksong.I18N | EUPL-1.2; see `licenses/EUPL-1.2.txt`. |
+| UnityHelper 1.2.0 | https://github.com/silksong-modding/Silksong.UnityHelper | EUPL-1.2; see `licenses/EUPL-1.2.txt`. |
+| DataManager 1.2.2 | https://github.com/silksong-modding/Silksong.DataManager | EUPL-1.2; see `licenses/EUPL-1.2.txt`. |
+| ModMenu 1.0.0 | https://git.silksong-modding.org/silksong-modding/Silksong.ModMenu | EUPL-1.2; see `licenses/EUPL-1.2.txt`. |
+| WavLib 1.1.1 (transitive dependency) | https://github.com/SFGrenade/WavLib | EUPL-1.2; see `licenses/EUPL-1.2.txt`. |
+| BepInEx framework | https://github.com/BepInEx/BepInEx | LGPL-2.1; see `licenses/LGPL-2.1.txt`. |
 | BepInExPack Silksong | https://github.com/silksong-modding/BepInExPack-Silksong | Exact redistribution notice for the pinned Thunderstore archive still needs verification; do not bundle until checked. |
-| Noto Serif font files | https://github.com/google/fonts/tree/main/ofl/notoserif | Font family is identified as Noto Serif. Include the upstream SIL Open Font License 1.1 text with redistributed font files; confirm the exact font build/source before release. |
+| Noto Serif font files | https://github.com/notofonts/latin-greek-cyrillic | SIL Open Font License 1.1; see `licenses/OFL-1.1-Noto-Serif.txt`. The upstream OFL text identifies the Noto Project Authors. Verify the precise binary build/source and any reserved font names before release. |
 
 ## Important dependency observations
 
@@ -23,7 +23,8 @@ This project resolves pinned Thunderstore packages and their declared dependenci
 - ModMenu 1.0.0 declares MonoDetour BepInEx 5 0.7.5, BepInExPack Silksong 1.0.3, and UnityHelper 1.0.1.
 - UnityHelper 1.2.0 declares BepInExPack Silksong 5.4.2304 and WavLib 1.1.1.
 - DataManager 1.2.2 declares BepInExPack Silksong 5.4.2304 and I18N 1.0.1.
-- The developer's known-working setup uses newer pinned I18N 1.0.3 and UnityHelper 1.2.0 alongside ModMenu 1.0.0 and DataManager 1.2.2. The resolver must honor these tested root pins rather than silently overwrite them with older transitive dependency versions.
+- The developer's known-working setup uses newer pinned I18N 1.0.3 and UnityHelper 1.2.0 alongside ModMenu 1.0.0 and DataManager 1.2.2. The resolver honors these tested root pins rather than silently overwriting them with older transitive dependency versions.
+- ModMenu's dependency graph also requires MonoDetour BepInEx 5 0.7.5. The resolver must retain its transitive dependencies.
 
 ## Redistribution policy
 
