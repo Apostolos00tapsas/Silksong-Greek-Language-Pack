@@ -44,3 +44,26 @@ XUnity.AutoTranslator was present in the development plugins directory but was n
 ## Release gate
 
 Before release, verify the current game build, plugin dependencies, upstream download authenticity, and redistribution terms. Test installation, launch, Greek text rendering, console suppression, upgrade, and uninstall on a separate clean Windows/Steam installation.
+
+
+## Verified release dependency layout
+
+The Windows archive audit has now confirmed the actual pinned package contents and staged paths:
+
+- BepInExPack Silksong 1.0.3 supplies BepInEx 5.4.23.4 and UnityDoorstop 4.4.1.
+- CustomTranslation 0.2.0 and CustomFont 0.1.1 ship their main DLLs in archive-root `plugins/` folders.
+- DataManager 1.2.2 ships its main DLL at the archive root and language resources under `plugins/languages/`.
+- MonoDetour 0.7.5 uses `core/`; MonoDetour_BepInEx_5 0.7.5 uses `patchers/`.
+- I18N, ModMenu, UnityHelper, and WavLib are resolved and staged as their respective plugin dependencies.
+
+The staging script maps each of these archive layouts to the correct BepInEx destination and excludes PDB debug symbols. The real package-resolution/staging workflow completed successfully and produced a SHA-256 manifest.
+
+## Loader policy
+
+For a clean install, the pinned BepInExPack currently supplies BepInEx 5.4.23.4. The known-good developer installation uses BepInEx 5.4.23.6. The installer therefore:
+
+- Preserves a complete existing loader and does not downgrade it.
+- Installs the pinned loader only when no complete loader is detected.
+- Stops rather than layering a second loader over a partial or non-standard installation.
+
+A clean-install launch against the current public game build is still a release gate; the package staging success is not a substitute for that runtime test.
