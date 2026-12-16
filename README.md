@@ -30,7 +30,7 @@ On Windows, after the validated translation/font payload is present:
 ./scripts/Build-Release.ps1
 ```
 
-This resolves pinned Thunderstore dependencies, stages the payload, validates the runtime files, and compiles the Inno Setup installer. A manual GitHub Actions workflow also builds and uploads the installer artifact.
+This resolves pinned Thunderstore dependencies, stages the payload, validates the runtime files, and compiles the Inno Setup installer. Pushing `payload/translation.zip` to the installer branch automatically runs the Windows build and uploads the Setup.exe artifact; the workflow can also be started manually.
 
 CI currently validates:
 - PowerShell 7 and Windows PowerShell 5.1 parsing.
