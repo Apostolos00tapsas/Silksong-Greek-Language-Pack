@@ -10,7 +10,7 @@ A standalone Windows desktop application for installing, uninstalling, and reins
 - Install and uninstall using the existing transactional PowerShell deployment engine.
 - Reinstall by restoring the original files and deploying a fresh payload. This is deliberately labelled as a reinstall, not an in-place repair or update.
 - Show deployment output in an activity log.
-- Display an embedded, darkened Silksong-inspired wallpaper with matching crimson, slate, and warm-gold controls.
+- Render a resolution-independent Pharloom-inspired backdrop with custom gradients, ornamental linework, rounded panels, and individually themed action buttons.
 - Ship as a self-contained, single-file Windows x64 executable. Translation, fonts, mod dependencies, and deployment engine are embedded.
 
 ## Build
