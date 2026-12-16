@@ -59,7 +59,7 @@ if ([string]::IsNullOrWhiteSpace($PayloadDir) -or -not (Test-Path -LiteralPath $
 if (-not (Test-Path -LiteralPath (Join-Path $GameDir "Hollow Knight Silksong.exe") -PathType Leaf)) { throw "Selected directory is not a Hollow Knight: Silksong installation." }
 if (Test-Path -LiteralPath $manifestPath) { throw "Existing installation manifest found. Uninstall the previous version first." }
 $loaderRootFiles = @("winhttp.dll", "doorstop_config.ini", "BepInEx\core\BepInEx.dll")
-$loaderMarkers = @((Join-Path $GameDir "winhttp.dll"),(Join-Path $GameDir "doorstop_config.ini"),(Join-Path $GameDir "BepInEx\core\BepInEx.dll"),(Join-Path $GameDir "BepInEx\plugins"))
+$loaderMarkers = @((Join-Path $GameDir "winhttp.dll"),(Join-Path $GameDir "doorstop_config.ini"),(Join-Path $GameDir "BepInEx\core\BepInEx.dll"))
 $loaderPresent = @($loaderMarkers | Where-Object { Test-Path -LiteralPath $_ }).Count -gt 0
 $loaderComplete = @($loaderRootFiles | Where-Object { Test-Path -LiteralPath (Join-Path $GameDir $_) }).Count -eq $loaderRootFiles.Count
 if ($loaderPresent -and -not $loaderComplete) { throw "A partial or non-standard BepInEx installation was detected. It will not be overwritten; repair or remove it first." }
