@@ -30,7 +30,13 @@ try {
         } else {
             $pluginDir = Join-Path $packages ($plugin + "\BepInEx\plugins\" + $plugin)
             New-Item -ItemType Directory -Force -Path $pluginDir | Out-Null
-            Set-Content -LiteralPath (Join-Path $pluginDir ($plugin + ".dll")) -Value "plugin $plugin"
+            $dllName = switch ($plugin) {
+                "silksong_modding-I18N" { "Silksong.I18N.dll" }
+                "silksong_modding-ModMenu" { "Silksong.ModMenu.dll" }
+                "silksong_modding-DataManager" { "Silksong.DataManager.dll" }
+                "silksong_modding-UnityHelper" { "UnityHelper.dll" }
+            }
+            Set-Content -LiteralPath (Join-Path $pluginDir $dllName) -Value "plugin $plugin"
         }
     }
 
@@ -47,15 +53,9 @@ try {
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\winhttp.dll")) "Loader winhttp.dll was not staged."
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\BepInEx\core\BepInEx.dll")) "BepInEx core was not staged."
     Assert (Test-Path -LiteralPath (Join-Path $payload "_loader\.doorstop_version")) "Hidden Doorstop version marker was not staged."
-    foreach ($plugin in $plugins) {
-        if ($plugin -eq "CarrieForle-CustomTranslation") {
-            $dll = Join-Path $payload "BepInEx\plugins\CarrieForle-CustomTranslation\CustomTranslation.dll"
-        } elseif ($plugin -eq "CarrieForle-CustomFont") {
-            $dll = Join-Path $payload "BepInEx\plugins\CarrieForle-CustomFont\CustomFont.dll"
-        } else {
-            $dll = Join-Path $payload ("BepInEx\plugins\" + $plugin + "\" + $plugin + ".dll")
-        }
-        Assert (Test-Path -LiteralPath $dll) "Plugin DLL was not staged: $plugin"
+    $expectedDlls = @("CustomTranslation.dll","CustomFont.dll","Silksong.I18N.dll","Silksong.ModMenu.dll","Silksong.DataManager.dll","UnityHelper.dll")
+    foreach ($expectedDll in $expectedDlls) {
+        Assert (Test-Path -LiteralPath (Join-Path $payload ("BepInEx\plugins\" + $expectedDll))) "Plugin DLL was not staged: $expectedDll"
     }
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\core\com.github.MonoDetour.dll")) "MonoDetour core dependency was not staged into BepInEx/core."
     Assert (Test-Path -LiteralPath (Join-Path $payload "BepInEx\patchers\MonoDetour-MonoDetour_BepInEx_5\com.github.MonoDetour.BepInEx.5.dll")) "MonoDetour patcher was not staged into BepInEx/patchers."
