@@ -99,19 +99,19 @@ foreach ($package in $packageDirs) {
         $staged.Add((Get-RelativePathCompat $PayloadDirectory $target))
     }
 }
-$requiredPlugins = @(
-    "CarrieForle-CustomTranslation",
-    "CarrieForle-CustomFont",
-    "silksong_modding-I18N",
-    "silksong_modding-ModMenu",
-    "silksong_modding-DataManager",
-    "silksong_modding-UnityHelper"
+$requiredPluginDlls = @(
+    "CustomTranslation.dll",
+    "CustomFont.dll",
+    "Silksong.I18N.dll",
+    "Silksong.ModMenu.dll",
+    "Silksong.DataManager.dll",
+    "UnityHelper.dll"
 )
-foreach ($required in $requiredPlugins) {
-    $folder = Join-Path $pluginRoot $required
-    $hasDll = (Test-Path -LiteralPath $folder -PathType Container) -and
-        (@(Get-ChildItem -LiteralPath $folder -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue).Count -gt 0)
-    if (-not $hasDll) { throw "Required plugin DLL was not staged: $required. Inspect the downloaded package archive layout." }
+$allPluginDlls = @(Get-ChildItem -LiteralPath $pluginRoot -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue)
+foreach ($requiredDll in $requiredPluginDlls) {
+    if (-not ($allPluginDlls | Where-Object Name -eq $requiredDll)) {
+        throw "Required plugin DLL was not staged: $requiredDll. Inspect the downloaded package archive layout."
+    }
 }
 $summary = [pscustomobject]@{
     StagedFiles = @($staged | Sort-Object -Unique)
