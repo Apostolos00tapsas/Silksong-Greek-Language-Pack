@@ -12,12 +12,16 @@ $payload = Join-Path $root "Payload"
 $state = Join-Path $game ".SilksongGreek\state"
 $deploy = Join-Path $PSScriptRoot "Deploy-Payload.ps1"
 $originalUserProfile = $env:USERPROFILE
+$steamRegistryKey = "HKCU:\\Software\\Valve\\Steam\\ActiveProcess"
+$steamKeyExisted = Test-Path $steamRegistryKey
+$oldActiveUser = Get-ItemProperty -Path $steamRegistryKey -Name ActiveUser -ErrorAction SilentlyContinue
+$hadActiveUser = $null -ne $oldActiveUser
+if ($hadActiveUser) { $oldActiveUserValue = [int]$oldActiveUser.ActiveUser }
 function Assert([bool]$Condition,[string]$Message) { if (-not $Condition) { throw $Message } }
 try {
     $env:USERPROFILE = $root
     $saveRoot = Join-Path $root "AppData\LocalLow\Team Cherry\Hollow Knight Silksong"
-    $profileOne = Join-Path $saveRoot "76561198000000001"
-    $profileTwo = Join-Path $saveRoot "76561198000000002"
+    $profileOne = Join-Path $saveRoot "12345678"
     $globalDataOriginal = '{"Language":"EN","PreserveMe":"yes"}'
     New-Item -ItemType Directory -Force -Path (Join-Path $game "BepInEx\plugins\Example"),(Join-Path $game "BepInEx\config"),(Join-Path $payload "BepInEx\plugins\Example"),(Join-Path $profileOne "Modded\Global"),$profileTwo | Out-Null
     Set-Content -LiteralPath (Join-Path $profileOne "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Value $globalDataOriginal -NoNewline
@@ -99,10 +103,27 @@ try {
     Assert ((Get-Content (Join-Path $profileOne "Modded\Global\io.github.carrieforle.customtranslation.json.dat") -Raw).Trim() -eq $globalDataOriginal) "Failed deployment did not restore existing CustomTranslation global data."
     Assert (-not (Test-Path (Join-Path $profileTwo "Modded\Global\io.github.carrieforle.customtranslation.json.dat"))) "Failed deployment did not remove newly created CustomTranslation global data."
     Assert (-not (Test-Path (Join-Path $game "winhttp.dll"))) "Failed deployment did not roll back newly installed loader files."
+
+    # With no save directory yet, seed the active Steam3 account folder.
+    $freshUserProfile = Join-Path $root "FreshUser"
+    $freshGame = Join-Path $root "FreshGame"
+    $freshState = Join-Path $freshGame ".SilksongGreek\state"
+    $env:USERPROFILE = $freshUserProfile
+    New-Item -ItemType Directory -Force -Path $steamRegistryKey,$freshGame | Out-Null
+    New-ItemProperty -Path $steamRegistryKey -Name ActiveUser -PropertyType DWord -Value 12345678 -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $freshGame "Hollow Knight Silksong.exe") -Value "test executable"
+    & $deploy -Mode Install -GameDir $freshGame -PayloadDir $payload -StateDir $freshState
+    $freshGlobal = Join-Path $freshUserProfile "AppData\LocalLow\Team Cherry\Hollow Knight Silksong\12345678\Modded\Global\io.github.carrieforle.customtranslation.json.dat"
+    Assert ((Get-Content $freshGlobal -Raw | ConvertFrom-Json).Language -eq "EL") "Active Steam account save folder was not initialized with Greek language."
+    & $deploy -Mode Uninstall -GameDir $freshGame -StateDir $freshState
+    Assert (-not (Test-Path $freshGlobal)) "Fresh-profile CustomTranslation data was not removed on uninstall."
+    $env:USERPROFILE = $root
     Write-Host "Install/backup/config/rollback/uninstall integration test passed."
 }
 finally {
     if (Test-Path $root) { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
     try { Stop-Transcript | Out-Null } catch { }
+    if ($hadActiveUser) { New-Item -ItemType Directory -Force -Path $steamRegistryKey | Out-Null; Set-ItemProperty -Path $steamRegistryKey -Name ActiveUser -Value $oldActiveUserValue } else { Remove-ItemProperty -Path $steamRegistryKey -Name ActiveUser -ErrorAction SilentlyContinue }
+    if (-not $steamKeyExisted) { Remove-Item -LiteralPath $steamRegistryKey -Recurse -Force -ErrorAction SilentlyContinue }
     if ($null -eq $originalUserProfile) { Remove-Item Env:USERPROFILE -ErrorAction SilentlyContinue } else { $env:USERPROFILE = $originalUserProfile }
 }
