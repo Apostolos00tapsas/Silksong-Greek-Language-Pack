@@ -1,13 +1,19 @@
-name: Build Windows installer
+name: Build Windows installer and manager
 
 on:
   workflow_dispatch:
   push:
     branches:
       - setup/installer-foundation
+      - feature/desktop-manager
     paths:
       - "payload/translation.zip"
       - "payload/translation/EL/**"
+      - "manager/**"
+      - "scripts/Build-Manager.ps1"
+      - "scripts/Build-Release.ps1"
+      - "scripts/Deploy-Payload.ps1"
+      - ".github/workflows/build-installer.yml"
 
 permissions:
   contents: read
@@ -23,14 +29,22 @@ jobs:
         shell: pwsh
         run: choco install innosetup --yes --no-progress
 
-      - name: Resolve dependencies, stage payload and compile Setup.exe
+      - name: Resolve dependencies, stage payload and build applications
         shell: pwsh
         run: ./scripts/Build-Release.ps1
 
-      - name: Upload installer
+      - name: Upload Setup installer
         uses: actions/upload-artifact@v4
         with:
           name: Silksong-Greek-Setup-0.1.0
           path: dist/Silksong-Greek-Setup-0.1.0.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload desktop manager
+        uses: actions/upload-artifact@v4
+        with:
+          name: Silksong-Greek-Manager-0.2.0
+          path: dist/Silksong-Greek-Manager.exe
           if-no-files-found: error
           retention-days: 30
