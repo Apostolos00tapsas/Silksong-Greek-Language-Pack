@@ -45,7 +45,7 @@ internal sealed class ManagerForm : Form
         BuildUi();
         gamePath.Text = FindGameDirectory() ?? "";
         RefreshStatus();
-        AppendLog("Silksong Greek Manager 0.2.0 ready.");
+        AppendLog("Silksong Greek Manager 1.0.0 ready.");
         AppendLog("Select your game folder if automatic Steam detection did not find it.");
     }
 
@@ -65,7 +65,7 @@ internal sealed class ManagerForm : Form
         var eyebrow = new Label { Text = "PHARLOOM  /  LANGUAGE COMPANION", Font = new Font("Segoe UI Semibold", 8.5F), ForeColor = Color.FromArgb(204, 160, 115), AutoSize = true, Location = new Point(2, 1) };
         var title = new Label { Text = "SILKSONG", Font = new Font("Georgia", 29F, FontStyle.Bold), ForeColor = Color.FromArgb(248, 239, 222), AutoSize = true, Location = new Point(0, 20) };
         var subtitle = new Label { Text = "GREEK LANGUAGE PACK", Font = new Font("Segoe UI Semibold", 9F), ForeColor = Color.FromArgb(190, 198, 211), AutoSize = true, Location = new Point(4, 70) };
-        var version = new Label { Text = "VERSION  0.2.0", ForeColor = Color.FromArgb(203, 174, 130), Font = new Font("Segoe UI Semibold", 8F), AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+        var version = new Label { Text = "VERSION  1.0.0", ForeColor = Color.FromArgb(203, 174, 130), Font = new Font("Segoe UI Semibold", 8F), AutoSize = true, Anchor = AnchorStyles.Top | AnchorStyles.Right };
         header.Controls.AddRange(new Control[] { eyebrow, title, subtitle, version });
         header.Resize += (_, _) => version.Location = new Point(header.ClientSize.Width - version.Width, 28);
         root.Controls.Add(header, 0, 0);
