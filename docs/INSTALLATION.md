@@ -16,7 +16,7 @@ The release target is a single Windows installer (Setup.exe).
 10. Install the tested font assets and CustomFont `font.ttf`.
 11. Set CustomFont `FontScale = 0.75` and `ReplaceFontMode = EffectedByLanguage`.
 12. Set `[Logging.Console] Enabled = false` while keeping `[Logging.Disk] Enabled = true`.
-13. Preserve or restore the Greek language selection using the supported CustomTranslation mechanism.
+13. Preselect Greek by writing `Language = EL` to CustomTranslation DataManager global data for the active Steam3 save profile. Back up any existing global data and restore it on uninstall.
 14. Write an installation manifest so uninstall can remove only files owned by this pack.
 
 ## Safety requirements
@@ -25,9 +25,10 @@ The release target is a single Windows installer (Setup.exe).
 - Never overwrite unrelated mods or user configuration without a backup.
 - If an existing loader is complete, preserve its files and version. Back up every other changed file before replacing it.
 - If a partial loader is detected, stop rather than overlaying a second loader.
+- If Steam has an active account but no save folder exists yet, create its Steam3 account folder and seed CustomTranslation global data. If no active Steam account can be identified and multiple profiles exist, do not guess; display a clear fallback message.
 - Uninstall must restore previous versions and leave unrelated files untouched.
 - If the game version is unsupported, stop with a clear message instead of forcing installation.
 
 ## Current limitation
 
-The repository does not yet contain the approved runtime payload or a compiled installer. The packaging process must not be considered complete until dependency versions, licenses, and a clean-machine test are verified.
+The repository does not yet contain the approved binary runtime payload or a release installer. The packaging process must not be considered complete until real Thunderstore archives, redistribution terms, and clean-machine game launch tests are verified.
