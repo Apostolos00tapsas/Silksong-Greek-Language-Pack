@@ -11,6 +11,14 @@ $StateDir = [IO.Path]::GetFullPath($StateDir)
 $manifestPath = Join-Path $StateDir "manifest.json"
 $backupRoot = Join-Path $StateDir "backup"
 
+function Get-RelativePathCompat([string]$BasePath,[string]$TargetPath) {
+    $baseFull = [IO.Path]::GetFullPath($BasePath).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    $targetFull = [IO.Path]::GetFullPath($TargetPath)
+    $baseUri = New-Object System.Uri($baseFull)
+    $targetUri = New-Object System.Uri($targetFull)
+    return [Uri]::UnescapeDataString($baseUri.MakeRelativeUri($targetUri).ToString()).Replace('/', [IO.Path]::DirectorySeparatorChar)
+}
+
 function Get-SafeTarget([string]$RelativePath) {
     if ([IO.Path]::IsPathRooted($RelativePath) -or $RelativePath -match '(^|[\\/])\.\.([\\/]|$)') { throw "Unsafe payload path: $RelativePath" }
     $target = [IO.Path]::GetFullPath((Join-Path $GameDir $RelativePath))
@@ -50,14 +58,14 @@ if ($Mode -eq "Uninstall") { Restore-Manifest; exit 0 }
 if ([string]::IsNullOrWhiteSpace($PayloadDir) -or -not (Test-Path -LiteralPath $PayloadDir -PathType Container)) { throw "Payload directory not found: $PayloadDir" }
 if (-not (Test-Path -LiteralPath (Join-Path $GameDir "Hollow Knight Silksong.exe") -PathType Leaf)) { throw "Selected directory is not a Hollow Knight: Silksong installation." }
 if (Test-Path -LiteralPath $manifestPath) { throw "Existing installation manifest found. Uninstall the previous version first." }
-$files = @(Get-ChildItem -LiteralPath $PayloadDir -File -Recurse)
+$files = @(Get-ChildItem -LiteralPath $PayloadDir -File -Recurse | Sort-Object FullName)
 if ($files.Count -eq 0) { throw "Staged payload is empty." }
 $records = [Collections.Generic.List[object]]::new()
 $directories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
 try {
     foreach ($file in $files) {
-        $relative = [IO.Path]::GetRelativePath([IO.Path]::GetFullPath($PayloadDir), $file.FullName)
+        $relative = (Get-RelativePathCompat $PayloadDir $file.FullName)
         $target = Get-SafeTarget $relative
         $parent = Split-Path -Parent $relative
         while (-not [string]::IsNullOrWhiteSpace($parent) -and $parent -ne ".") {
