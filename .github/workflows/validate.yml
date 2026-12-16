@@ -3,11 +3,35 @@ on:
   pull_request:
   push:
     branches: [main, setup/installer-foundation]
+
 jobs:
   validate:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "scripts/Resolve-Thunderstore.ps1",
+            "scripts/Prepare-Release.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $file),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.ToString() }
+              throw "PowerShell syntax validation failed: $file"
+            }
+            Write-Host "PowerShell syntax OK: $file"
+          }
+
       - name: Validate release payload when present
         shell: pwsh
         run: |
@@ -16,6 +40,7 @@ jobs:
           } else {
             Write-Host "Translation payload not committed yet; release build remains gated."
           }
+
       - name: Check installer source exists
         shell: pwsh
         run: |
