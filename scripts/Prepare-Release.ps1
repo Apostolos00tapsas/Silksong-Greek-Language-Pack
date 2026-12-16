@@ -43,13 +43,13 @@ foreach ($fontPath in @((Join-Path $translationSource "assets\text.ttf"), (Join-
 if (Test-Path -LiteralPath $OutputDirectory) {
     Remove-Item -LiteralPath $OutputDirectory -Recurse -Force
 }
-$translationDestination = Join-Path $OutputDirectory "translation"
-$customFontDestination = Join-Path $OutputDirectory "customfont"
-New-Item -ItemType Directory -Force -Path $OutputDirectory, $customFontDestination | Out-Null
+$translationDestination = Join-Path $OutputDirectory "BepInEx\plugins\CarrieForle-CustomTranslation\translation\EL"
+$customFontDestination = Join-Path $OutputDirectory "BepInEx\plugins\CarrieForle-CustomFont"
+New-Item -ItemType Directory -Force -Path $translationDestination, $customFontDestination | Out-Null
 Copy-Item -LiteralPath $translationSource -Destination $translationDestination -Recurse
 
 # CustomFont expects font.ttf beside its plugin DLL. The tested font is the
-# same asset as translation/EL/assets/text.ttf; stage a second install target.
+# same asset as translation/EL/assets/text.ttf; stage it at the plugin root.
 Copy-Item -LiteralPath (Join-Path $translationSource "assets\text.ttf") -Destination (Join-Path $customFontDestination "font.ttf")
 
 $forbidden = @("entry_org.json", "inspect_silksong_json.py", "Hollow Knight Silksong.exe", "UnityPlayer.dll", "winhttp.dll")
