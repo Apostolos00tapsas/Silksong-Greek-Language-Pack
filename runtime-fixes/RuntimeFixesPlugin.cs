@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.1";
+    public const string PluginVersion = "1.1.2";
 
     private static ManualLogSource? log;
     private static readonly Harmony harmony = new(PluginGuid);
@@ -53,47 +53,59 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 
     private void PatchLanguageSwitch()
     {
-        var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
-        var target = languageType?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
-            .FirstOrDefault(method => method.Name == "SwitchLanguage" && method.GetParameters().Length == 1);
+        // CustomTranslation patches this method and performs three operations:
+        // SwitchLanguage, GameManager.RefreshLocalization and UpdateText.
+        // Guarding SwitchLanguage alone still allows the latter two operations to
+        // run and can repeatedly apply CustomTranslation's multiplicative font scale.
+        var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
+        var target = menuType is null ? null : AccessTools.Method(menuType, "UpdateLanguageSetting", Type.EmptyTypes);
 
         if (target is null)
         {
-            Logger.LogError("Could not locate Language.SwitchLanguage(single argument); same-language guard was not installed.");
+            Logger.LogError("Could not locate MenuLanguageSetting.UpdateLanguageSetting; same-language guard was not installed.");
             return;
         }
 
         harmony.Patch(target, prefix: new HarmonyMethod(
-            typeof(RuntimeFixesPlugin).GetMethod(nameof(SkipRedundantLanguageSwitch), BindingFlags.NonPublic | BindingFlags.Static))
+            typeof(RuntimeFixesPlugin).GetMethod(nameof(SkipRedundantMenuLanguageSetting), BindingFlags.NonPublic | BindingFlags.Static))
         { priority = Priority.First });
 
-        Logger.LogInfo($"Installed same-language switch guard on {target.DeclaringType?.FullName}.{target.Name}.");
+        Logger.LogInfo($"Installed same-language menu guard on {target.DeclaringType?.FullName}.{target.Name}.");
     }
 
-    // Skip only the expensive switch. The caller still refreshes the menu and its labels.
-    private static bool SkipRedundantLanguageSwitch(object __0)
+    // Skip the entire CustomTranslation menu handler only when the selected option
+    // already represents the active language. Real language changes remain untouched.
+    private static bool SkipRedundantMenuLanguageSetting(object __instance)
     {
         try
         {
+            var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
             var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
-            var currentLanguage = languageType is null ? null : ReadMember(languageType, "_currentLanguage", isStatic: true);
-            var requestedLanguage = __0?.ToString();
-
-            if (currentLanguage is null || string.IsNullOrWhiteSpace(requestedLanguage))
+            if (menuType is null || languageType is null)
                 return true;
 
-            if (string.Equals(requestedLanguage, currentLanguage.ToString(), StringComparison.OrdinalIgnoreCase))
-            {
-                log?.LogInfo($"Skipped redundant Language.SwitchLanguage('{requestedLanguage}'); menu refresh remains enabled.");
-                return false;
-            }
+            var selectedIndexValue = ReadMember(__instance, "selectedOptionIndex");
+            var options = ReadMember(menuType, "optionList", isStatic: true) as IList;
+            var currentLanguage = ReadMember(languageType, "_currentLanguage", isStatic: true);
 
-            return true;
+            if (selectedIndexValue is null || options is null || currentLanguage is null)
+                return true;
+
+            var selectedIndex = Convert.ToInt32(selectedIndexValue);
+            if (selectedIndex < 0 || selectedIndex >= options.Count)
+                return true;
+
+            var requestedLanguage = options[selectedIndex]?.ToString();
+            if (!string.Equals(requestedLanguage, currentLanguage.ToString(), StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            log?.LogInfo($"Skipped redundant MenuLanguageSetting.UpdateLanguageSetting('{requestedLanguage}'); no language reload, font rescale or menu refresh required.");
+            return false;
         }
         catch (Exception ex)
         {
             var cause = UnwrapException(ex);
-            log?.LogWarning($"Same-language guard failed open: {cause.GetType().Name}: {cause.Message}");
+            log?.LogWarning($"Same-language menu guard failed open: {cause.GetType().Name}: {cause.Message}");
             return true;
         }
     }
