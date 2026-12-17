@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BepInEx;
+using BepInEx.Logging;
 using HarmonyLib;
 
 namespace SilksongGreek.RuntimeFixes;
