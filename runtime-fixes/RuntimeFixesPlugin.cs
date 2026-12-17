@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.0";
+    public const string PluginVersion = "1.1.1";
 
     private static ManualLogSource? log;
     private static readonly Harmony harmony = new(PluginGuid);
@@ -46,22 +46,20 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
     private void Awake()
     {
         log = Logger;
-        PatchLanguageMenu();
+        PatchLanguageSwitch();
         PatchFontScaling();
         PatchTranslationJsonCache();
     }
 
-    private void PatchLanguageMenu()
+    private void PatchLanguageSwitch()
     {
-        // MenuLanguageSetting belongs to TeamCherry.Localization in current game builds.
-        // Keep a short-name fallback for game updates that move the type.
-        var menuType = AccessTools.TypeByName("TeamCherry.Localization.MenuLanguageSetting")
-            ?? AccessTools.AllTypes().FirstOrDefault(t => t.Name == "MenuLanguageSetting");
-        var target = menuType is null ? null : AccessTools.Method(menuType, "UpdateLanguageSetting");
+        var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
+        var target = languageType?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+            .FirstOrDefault(method => method.Name == "SwitchLanguage" && method.GetParameters().Length == 1);
 
         if (target is null)
         {
-            Logger.LogError("Could not locate MenuLanguageSetting.UpdateLanguageSetting; same-language guard was not installed.");
+            Logger.LogError("Could not locate Language.SwitchLanguage(single argument); same-language guard was not installed.");
             return;
         }
 
@@ -69,35 +67,24 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
             typeof(RuntimeFixesPlugin).GetMethod(nameof(SkipRedundantLanguageSwitch), BindingFlags.NonPublic | BindingFlags.Static))
         { priority = Priority.First });
 
-        Logger.LogInfo($"Installed same-language guard on {target.DeclaringType?.FullName}.{target.Name}.");
+        Logger.LogInfo($"Installed same-language switch guard on {target.DeclaringType?.FullName}.{target.Name}.");
     }
 
-    private static bool SkipRedundantLanguageSwitch(object __instance)
+    // Skip only the expensive switch. The caller still refreshes the menu and its labels.
+    private static bool SkipRedundantLanguageSwitch(object __0)
     {
         try
         {
-            var menuType = __instance.GetType();
-            var optionListField = AccessTools.Field(menuType, "optionList");
-            var indexField = AccessTools.Field(menuType, "selectedOptionIndex");
-            var indexProperty = AccessTools.Property(menuType, "selectedOptionIndex");
             var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
-            var currentLanguageField = languageType is null ? null : AccessTools.Field(languageType, "_currentLanguage");
+            var currentLanguage = languageType is null ? null : ReadMember(languageType, "_currentLanguage", isStatic: true);
+            var requestedLanguage = __0?.ToString();
 
-            if (optionListField?.GetValue(null) is not string[] options || currentLanguageField is null)
+            if (currentLanguage is null || string.IsNullOrWhiteSpace(requestedLanguage))
                 return true;
 
-            object? indexValue = indexField?.GetValue(__instance) ?? indexProperty?.GetValue(__instance);
-            if (indexValue is not int index || index < 0 || index >= options.Length)
-                return true;
-
-            var currentLanguage = currentLanguageField.GetValue(null)?.ToString();
-            var selectedLanguage = options[index]?.Trim();
-            if (string.IsNullOrWhiteSpace(currentLanguage) || string.IsNullOrWhiteSpace(selectedLanguage))
-                return true;
-
-            if (string.Equals(selectedLanguage, currentLanguage, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(requestedLanguage, currentLanguage.ToString(), StringComparison.OrdinalIgnoreCase))
             {
-                log?.LogInfo($"Skipped redundant language selection '{selectedLanguage}'.");
+                log?.LogInfo($"Skipped redundant Language.SwitchLanguage('{requestedLanguage}'); menu refresh remains enabled.");
                 return false;
             }
 
@@ -105,11 +92,11 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         }
         catch (Exception ex)
         {
-            log?.LogWarning($"Same-language guard failed open: {ex.GetType().Name}: {ex.Message}");
+            var cause = UnwrapException(ex);
+            log?.LogWarning($"Same-language guard failed open: {cause.GetType().Name}: {cause.Message}");
             return true;
         }
     }
-
 
     private void PatchTranslationJsonCache()
     {
@@ -238,21 +225,45 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         try
         {
             var tmpro = ReadMember(__instance, "tmpro");
-            if (tmpro is null || !fontBaselines.TryGetValue(tmpro, out var baseline))
+            if (tmpro is null)
+                return;
+
+            // CustomFont records the true pre-scaling size in oldTMPros during its postfix.
+            // Our postfix runs last, so prefer that canonical value over the first observed size.
+            FontBaseline baseline;
+            if (TryGetCustomFontBaseline(tmpro, out var customBaseline))
+                baseline = new FontBaseline(customBaseline);
+            else if (!fontBaselines.TryGetValue(tmpro, out baseline!))
                 return;
 
             var defaultFont = ReadMember(__instance, "defaultFont");
-            var fontName = ReadMember(defaultFont, "name")?.ToString();
+            var fontName = defaultFont is null ? null : ReadMember(defaultFont, "name")?.ToString();
             var translationScale = GetTranslationFontScale(fontName);
             var customFontScale = GetCustomFontScale();
-            var finalSize = baseline.Size * customFontScale * translationScale;
-
-            WriteMember(tmpro, "fontSize", finalSize);
+            WriteMember(tmpro, "fontSize", baseline.Size * customFontScale * translationScale);
         }
         catch (Exception ex)
         {
-            log?.LogWarning($"Non-cumulative font scaling correction failed: {ex.GetType().Name}: {ex.Message}");
+            var cause = UnwrapException(ex);
+            log?.LogWarning($"Non-cumulative font scaling correction failed: {cause.GetType().Name}: {cause.Message}");
         }
+    }
+
+    private static bool TryGetCustomFontBaseline(object tmpro, out float size)
+    {
+        size = 0f;
+        var pluginType = AccessTools.TypeByName("CustomFont.CustomFontPlugin");
+        var cache = pluginType is null ? null : ReadMember(pluginType, "oldTMPros", isStatic: true);
+        if (cache is not IDictionary dictionary || !dictionary.Contains(tmpro))
+            return false;
+
+        var tuple = dictionary[tmpro];
+        var originalSize = tuple is null ? null : ReadMember(tuple, "FontSize");
+        if (originalSize is null)
+            return false;
+
+        size = Convert.ToSingle(originalSize);
+        return true;
     }
 
     private static float GetTranslationFontScale(string? fontName)
@@ -275,9 +286,17 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         if (currentLanguage is null || reader is null)
             return 1f;
 
-        var indexer = reader.GetType().GetProperty("Item", BindingFlags.Public | BindingFlags.Instance);
-        var translation = indexer?.GetValue(reader, new[] { currentLanguage });
-        var metadata = translation is null ? null : ReadMember(translation, "metadata");
+        // Avoid the indexer: it throws when the active language has no translation entry (e.g. EN).
+        var tryGetValue = reader.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .FirstOrDefault(method => method.Name == "TryGetValue" && method.GetParameters().Length == 2);
+        if (tryGetValue is null)
+            return 1f;
+
+        var args = new object?[] { currentLanguage, null };
+        if (tryGetValue.Invoke(reader, args) is not bool found || !found || args[1] is null)
+            return 1f;
+
+        var metadata = ReadMember(args[1]!, "metadata");
         var scale = metadata is null ? null : ReadMember(metadata, scaleProperty);
         return scale is null ? 1f : Convert.ToSingle(scale);
     }
@@ -293,26 +312,41 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
     private static object? ReadMember(object target, string name, bool isStatic = false)
     {
         var type = target as Type ?? target.GetType();
-        var flags = BindingFlags.Public | BindingFlags.NonPublic | (isStatic || target is Type ? BindingFlags.Static : BindingFlags.Instance);
-        var field = AccessTools.Field(type, name);
-        if (field is not null && field.IsStatic == (isStatic || target is Type))
-            return field.GetValue(target is Type ? null : target);
+        var staticMember = isStatic || target is Type;
+        var flags = BindingFlags.Public | BindingFlags.NonPublic |
+            (staticMember ? BindingFlags.Static : BindingFlags.Instance);
 
-        var property = AccessTools.Property(type, name);
-        return property?.GetValue(target is Type ? null : target);
+        // Prefer properties: FullName, Settings, fontSize, name and ConfigEntry.Value
+        // are exposed as properties in the game/mod APIs.
+        var property = type.GetProperty(name, flags);
+        if (property is not null && property.GetIndexParameters().Length == 0)
+            return property.GetValue(target is Type ? null : target);
+
+        var field = type.GetField(name, flags);
+        return field?.GetValue(target is Type ? null : target);
     }
 
     private static void WriteMember(object target, string name, object value)
     {
         var type = target.GetType();
-        var property = AccessTools.Property(type, name);
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+
+        var property = type.GetProperty(name, flags);
         if (property?.CanWrite == true)
         {
             property.SetValue(target, Convert.ChangeType(value, property.PropertyType));
             return;
         }
 
-        var field = AccessTools.Field(type, name);
-        field?.SetValue(target, Convert.ChangeType(value, field.FieldType));
+        var field = type.GetField(name, flags);
+        if (field is not null)
+            field.SetValue(target, Convert.ChangeType(value, field.FieldType));
+    }
+
+    private static Exception UnwrapException(Exception exception)
+    {
+        while (exception is TargetInvocationException invocation && invocation.InnerException is not null)
+            exception = invocation.InnerException;
+        return exception;
     }
 }
