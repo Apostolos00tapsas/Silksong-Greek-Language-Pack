@@ -48,13 +48,13 @@ try {
     $partialSource = Join-Path $partialRepo "payload\translation\EL"
     $partialOutput = Join-Path $root "Partial Staged Payload"
     New-Item -ItemType Directory -Force -Path $partialSource | Out-Null
-    Set-Content -LiteralPath (Join-Path $partialSource "entry.json") -Value '{"General":{"HELLO":"Νεότερη έκδοση"}}' -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $partialSource "entry.json") -Value '{"General":{"HELLO":"Latest translation entry"}}' -Encoding UTF8
     New-Item -ItemType Directory -Force -Path (Join-Path $partialRepo "payload") | Out-Null
     Copy-Item -LiteralPath (Join-Path $zipRepo "payload\translation.zip") -Destination (Join-Path $partialRepo "payload\translation.zip")
     & (Join-Path $PSScriptRoot "Prepare-Release.ps1") -RepositoryRoot $partialRepo -OutputDirectory $partialOutput
     $partialTranslationRoot = Join-Path $partialOutput "BepInEx\plugins\CarrieForle-CustomTranslation\translation\EL"
     $partialEntry = Get-Content -LiteralPath (Join-Path $partialTranslationRoot "entry.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-    Assert ($partialEntry.General.HELLO -eq "Νεότερη έκδοση") "The partial-directory merge replaced the latest entry.json with the archive copy."
+    Assert ($partialEntry.General.HELLO -eq "Latest translation entry") "The partial-directory merge replaced the latest entry.json with the archive copy."
     Assert (Test-Path -LiteralPath (Join-Path $partialTranslationRoot "assets\title.ttf")) "The partial-directory merge did not restore the title font from the archive."
     Assert (Test-Path -LiteralPath (Join-Path $partialOutput "BepInEx\plugins\CarrieForle-CustomFont\font.ttf")) "The partial-directory merge did not stage CustomFont font.ttf."
 
