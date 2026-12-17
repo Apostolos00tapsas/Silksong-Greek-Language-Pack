@@ -1,7 +1,7 @@
 using System;
+using System.Reflection;
 using BepInEx;
 using HarmonyLib;
-using TeamCherry.Localization;
 
 namespace SilksongGreek.RuntimeFixes;
 
@@ -15,36 +15,55 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 
     private void Awake()
     {
-        new Harmony(PluginGuid).PatchAll(typeof(LanguageMenuPatch));
+        var menuType = AccessTools.TypeByName("MenuLanguageSetting");
+        var target = menuType is null ? null : AccessTools.Method(menuType, "UpdateLanguageSetting");
+
+        if (target is null)
+        {
+            Logger.LogWarning("Could not locate MenuLanguageSetting.UpdateLanguageSetting; language guard was not installed.");
+            return;
+        }
+
+        var prefix = new HarmonyMethod(typeof(RuntimeFixesPlugin).GetMethod(
+            nameof(SkipRedundantLanguageSwitch), BindingFlags.NonPublic | BindingFlags.Static))
+        {
+            priority = Priority.First
+        };
+
+        new Harmony(PluginGuid).Patch(target, prefix: prefix);
         Logger.LogInfo("Runtime fixes loaded: redundant same-language switches are guarded.");
     }
-}
 
-internal static class LanguageMenuPatch
-{
-    [HarmonyPrefix]
-    [HarmonyPriority(Priority.First)]
-    [HarmonyPatch(typeof(MenuLanguageSetting), nameof(MenuLanguageSetting.UpdateLanguageSetting))]
-    private static bool SkipRedundantLanguageSwitch(MenuLanguageSetting __instance)
+    private static bool SkipRedundantLanguageSwitch(object __instance)
     {
-        int index = __instance.selectedOptionIndex;
-        string[] options = MenuLanguageSetting.optionList;
-
-        // Leave the original CustomTranslation handler in control if the menu
-        // state is incomplete or the selected option is not a LanguageCode.
-        if (options is null || index < 0 || index >= options.Length)
+        try
         {
+            var menuType = __instance.GetType();
+            var optionListField = AccessTools.Field(menuType, "optionList");
+            var indexField = AccessTools.Field(menuType, "selectedOptionIndex");
+            var indexProperty = AccessTools.Property(menuType, "selectedOptionIndex");
+            var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
+            var currentLanguageField = languageType is null ? null : AccessTools.Field(languageType, "_currentLanguage");
+
+            if (optionListField?.GetValue(null) is not string[] options || currentLanguageField is null)
+                return true;
+
+            object? indexValue = indexField?.GetValue(__instance) ?? indexProperty?.GetValue(__instance);
+            if (indexValue is not int index || index < 0 || index >= options.Length)
+                return true;
+
+            Type? languageCodeType = AccessTools.TypeByName("TeamCherry.Localization.LanguageCode");
+            if (languageCodeType is null || !languageCodeType.IsEnum ||
+                !Enum.TryParse(languageCodeType, options[index], true, out object? selectedLanguage) ||
+                selectedLanguage is null)
+                return true;
+
+            return !Equals(selectedLanguage, currentLanguageField.GetValue(null));
+        }
+        catch
+        {
+            // Fail open and preserve the existing handler on unexpected states.
             return true;
         }
-
-        if (!Enum.TryParse(options[index], true, out LanguageCode selectedLanguage))
-        {
-            return true;
-        }
-
-        // Returning false skips CustomTranslation's prefix as well as the
-        // original game method. No localization refresh is needed when the
-        // selected language is already active.
-        return selectedLanguage != Language._currentLanguage;
     }
 }
