@@ -233,7 +233,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
             FontBaseline baseline;
             if (TryGetCustomFontBaseline(tmpro, out var customBaseline))
                 baseline = new FontBaseline(customBaseline);
-            else if (!fontBaselines.TryGetValue(tmpro, out baseline!))
+            else if (!fontBaselines.TryGetValue(tmpro, out baseline))
                 return;
 
             var defaultFont = ReadMember(__instance, "defaultFont");
