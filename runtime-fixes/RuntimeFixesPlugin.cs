@@ -1,10 +1,14 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
+using Newtonsoft.Json;
 
 namespace SilksongGreek.RuntimeFixes;
 
@@ -19,6 +23,19 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
     private static ManualLogSource? log;
     private static readonly Harmony harmony = new(PluginGuid);
     private static readonly ConditionalWeakTable<object, FontBaseline> fontBaselines = new();
+    private static readonly object translationCacheLock = new();
+    private static readonly Dictionary<string, CachedTranslationFile> translationJsonCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed class CachedTranslationFile
+    {
+        public CachedTranslationFile(long lastWriteTicks, Dictionary<string, Dictionary<string, string>> sheets)
+        {
+            LastWriteTicks = lastWriteTicks;
+            Sheets = sheets;
+        }
+        public long LastWriteTicks { get; }
+        public Dictionary<string, Dictionary<string, string>> Sheets { get; }
+    }
 
     private sealed class FontBaseline
     {
@@ -31,6 +48,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         log = Logger;
         PatchLanguageMenu();
         PatchFontScaling();
+        PatchTranslationJsonCache();
     }
 
     private void PatchLanguageMenu()
@@ -88,6 +106,90 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         catch (Exception ex)
         {
             log?.LogWarning($"Same-language guard failed open: {ex.GetType().Name}: {ex.Message}");
+            return true;
+        }
+    }
+
+
+    private void PatchTranslationJsonCache()
+    {
+        var translationType = AccessTools.TypeByName("CustomTranslation.Translation");
+        var target = translationType is null ? null : AccessTools.Method(translationType, "UpdateSheet", Type.EmptyTypes);
+        if (target is null)
+        {
+            Logger.LogWarning("Could not locate CustomTranslation.Translation.UpdateSheet; JSON cache was not installed.");
+            return;
+        }
+
+        harmony.Patch(target, prefix: new HarmonyMethod(
+            typeof(RuntimeFixesPlugin).GetMethod(nameof(UseCachedTranslationJson), BindingFlags.NonPublic | BindingFlags.Static))
+        { priority = Priority.First });
+
+        Logger.LogInfo("Installed cached entry.json deserialization for CustomTranslation.");
+    }
+
+    private static bool UseCachedTranslationJson(object __instance, ref bool __result)
+    {
+        try
+        {
+            var entry = ReadMember(__instance, "entry");
+            if (entry is null || !string.Equals(ReadMember(entry, "kind")?.ToString(), "Single", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            var location = ReadMember(entry, "location");
+            var directory = ReadMember(location!, "FullName")?.ToString();
+            if (string.IsNullOrWhiteSpace(directory))
+                return true;
+
+            var path = Path.Combine(directory, "entry.json");
+            if (!File.Exists(path))
+                return true;
+
+            var lastWriteTicks = File.GetLastWriteTimeUtc(path).Ticks;
+            CachedTranslationFile cached;
+            lock (translationCacheLock)
+            {
+                if (!translationJsonCache.TryGetValue(path, out cached!) || cached.LastWriteTicks != lastWriteTicks)
+                {
+                    var parsed = JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, string>>>(File.ReadAllText(path));
+                    if (parsed is null)
+                        return true;
+
+                    cached = new CachedTranslationFile(lastWriteTicks, parsed);
+                    translationJsonCache[path] = cached;
+                    log?.LogInfo($"Parsed and cached translation file '{Path.GetFileName(path)}'.");
+                }
+            }
+
+            var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
+            var settings = languageType is null ? null : ReadMember(languageType, "Settings", isStatic: true);
+            var sheetTitles = settings is null ? null : ReadMember(settings, "sheetTitles") as IEnumerable;
+            var currentSheets = languageType is null ? null : ReadMember(languageType, "_currentEntrySheets", isStatic: true) as IDictionary;
+            if (sheetTitles is null || currentSheets is null)
+                return true;
+
+            foreach (var sheetValue in sheetTitles)
+            {
+                var sheet = sheetValue?.ToString();
+                if (string.IsNullOrEmpty(sheet) || !cached.Sheets.TryGetValue(sheet, out var translatedEntries))
+                    continue;
+
+                if (currentSheets[sheet] is not IDictionary sheetDictionary)
+                {
+                    sheetDictionary = new Dictionary<string, string>();
+                    currentSheets[sheet] = sheetDictionary;
+                }
+
+                foreach (var pair in translatedEntries)
+                    sheetDictionary[pair.Key] = pair.Value;
+            }
+
+            __result = true;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            log?.LogWarning($"Translation JSON cache failed open: {ex.GetType().Name}: {ex.Message}");
             return true;
         }
     }
