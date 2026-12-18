@@ -2,7 +2,7 @@ name: Validate project
 on:
   pull_request:
   push:
-    branches: [main, setup/installer-foundation]
+    branches: [main, setup/installer-foundation, release/v1.0.0]
 
 jobs:
   validate:
