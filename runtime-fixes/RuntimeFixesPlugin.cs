@@ -18,11 +18,12 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.2";
+    public const string PluginVersion = "1.1.3";
 
     private static ManualLogSource? log;
     private static readonly Harmony harmony = new(PluginGuid);
     private static readonly ConditionalWeakTable<object, FontBaseline> fontBaselines = new();
+    private static readonly ConditionalWeakTable<object, FontDiagnosticState> fontDiagnosticStates = new();
     private static readonly object translationCacheLock = new();
     private static readonly Dictionary<string, CachedTranslationFile> translationJsonCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -41,6 +42,11 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
     {
         public FontBaseline(float size) => Size = size;
         public float Size { get; }
+    }
+
+    private sealed class FontDiagnosticState
+    {
+        public int Calls { get; set; }
     }
 
     private void Awake()
@@ -89,15 +95,34 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
             var currentLanguage = ReadMember(languageType, "_currentLanguage", isStatic: true);
 
             if (selectedIndexValue is null || options is null || currentLanguage is null)
+            {
+                log?.LogWarning(
+                    $"Same-language guard diagnostic: could not read required menu state. " +
+                    $"selectedOptionIndex={(selectedIndexValue is null ? "<null>" : selectedIndexValue)}; " +
+                    $"optionList={(options is null ? "<null>" : $"{options.GetType().FullName}[{options.Count}]")}; " +
+                    $"currentLanguage={(currentLanguage is null ? "<null>" : currentLanguage)}.");
                 return true;
+            }
 
             var selectedIndex = Convert.ToInt32(selectedIndexValue);
             if (selectedIndex < 0 || selectedIndex >= options.Count)
+            {
+                log?.LogWarning(
+                    $"Same-language guard diagnostic: selected index is outside optionList. " +
+                    $"selectedOptionIndex={selectedIndex}; optionCount={options.Count}; " +
+                    $"currentLanguage={currentLanguage}.");
                 return true;
+            }
 
             var requestedLanguage = options[selectedIndex]?.ToString();
             if (!string.Equals(requestedLanguage, currentLanguage.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                log?.LogInfo(
+                    $"Same-language guard diagnostic: selection differs from active language. " +
+                    $"selectedOptionIndex={selectedIndex}; requestedLanguage='{requestedLanguage}'; " +
+                    $"currentLanguage='{currentLanguage}'; optionCount={options.Count}.");
                 return true;
+            }
 
             log?.LogInfo($"Skipped redundant MenuLanguageSetting.UpdateLanguageSetting('{requestedLanguage}'); no language reload, font rescale or menu refresh required.");
             return false;
@@ -252,7 +277,28 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
             var fontName = defaultFont is null ? null : ReadMember(defaultFont, "name")?.ToString();
             var translationScale = GetTranslationFontScale(fontName);
             var customFontScale = GetCustomFontScale();
-            WriteMember(tmpro, "fontSize", baseline.Size * customFontScale * translationScale);
+            var currentSizeValue = ReadMember(tmpro, "fontSize");
+            var currentSize = currentSizeValue is null ? float.NaN : Convert.ToSingle(currentSizeValue);
+            var targetSize = baseline.Size * customFontScale * translationScale;
+
+            // Keep diagnostics focused on the two fonts whose size CustomTranslation scales.
+            if (fontName == "perpetua_tmpro" ||
+                fontName == "trajan_bold_tmpro" ||
+                fontName == "TrajanPro-Bold SDF")
+            {
+                var state = fontDiagnosticStates.GetValue(tmpro, _ => new FontDiagnosticState());
+                state.Calls++;
+                if (state.Calls <= 3 || float.IsNaN(currentSize) || Math.Abs(currentSize - targetSize) > 0.01f)
+                {
+                    var baselineSource = TryGetCustomFontBaseline(tmpro, out _) ? "CustomFont.oldTMPros" : "first-observed";
+                    log?.LogInfo(
+                        $"Font scaling diagnostic: call={state.Calls}; font='{fontName}'; " +
+                        $"currentSize={currentSize}; baselineSource={baselineSource}; baseline={baseline.Size}; " +
+                        $"customFontScale={customFontScale}; translationScale={translationScale}; targetSize={targetSize}.");
+                }
+            }
+
+            WriteMember(tmpro, "fontSize", targetSize);
         }
         catch (Exception ex)
         {
