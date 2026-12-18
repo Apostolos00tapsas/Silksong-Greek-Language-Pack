@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.4";
+    public const string PluginVersion = "1.1.5";
 
     private static ManualLogSource? log;
     private static readonly Harmony harmony = new(PluginGuid);
@@ -112,52 +112,78 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         Logger.LogInfo($"Installed same-language menu guard on {target.DeclaringType?.FullName}.{target.Name}.");
     }
 
-    // Skip the entire CustomTranslation menu handler only when the selected option
-    // already represents the active language. Real language changes remain untouched.
+    // Mirror CustomTranslation's own index mapping exactly: native options come from
+    // MenuLanguageSetting.langs, followed by custom options from languageReader.LanguageList.
+    // optionList is a display list and is not the source used by its switch handler.
     private static bool SkipRedundantMenuLanguageSetting(object __instance)
     {
         try
         {
             var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
             var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
-            if (menuType is null || languageType is null)
-                return true;
+            var pluginType = AccessTools.TypeByName("CustomTranslation.CustomTranslationPlugin");
+            var languageReader = pluginType is null ? null : ReadMember(pluginType, "languageReader", isStatic: true);
 
             var selectedIndexValue = ReadMember(__instance, "selectedOptionIndex");
-            var options = ReadMember(menuType, "optionList", isStatic: true) as IList;
-            var currentLanguage = ReadMember(languageType, "_currentLanguage", isStatic: true);
+            var nativeLanguages = menuType is null ? null : ReadMember(menuType, "langs", isStatic: true) as IEnumerable;
+            var customLanguages = languageReader is null ? null : ReadMember(languageReader, "LanguageList") as IEnumerable;
+            var currentLanguage = languageType is null ? null : ReadMember(languageType, "_currentLanguage", isStatic: true);
 
-            if (selectedIndexValue is null || options is null || currentLanguage is null)
+            if (selectedIndexValue is null || nativeLanguages is null || customLanguages is null || currentLanguage is null)
             {
                 log?.LogWarning(
                     $"Same-language guard diagnostic: could not read required menu state. " +
                     $"selectedOptionIndex={(selectedIndexValue is null ? "<null>" : selectedIndexValue)}; " +
-                    $"optionList={(options is null ? "<null>" : $"{options.GetType().FullName}[{options.Count}]")}; " +
+                    $"nativeLanguages={(nativeLanguages is null ? "<null>" : nativeLanguages.GetType().FullName)}; " +
+                    $"customLanguages={(customLanguages is null ? "<null>" : customLanguages.GetType().FullName)}; " +
                     $"currentLanguage={(currentLanguage is null ? "<null>" : currentLanguage)}.");
                 return true;
             }
 
+            var nativeList = nativeLanguages.Cast<object?>().ToList();
+            var customList = customLanguages.Cast<object?>().ToList();
             var selectedIndex = Convert.ToInt32(selectedIndexValue);
-            if (selectedIndex < 0 || selectedIndex >= options.Count)
+
+            string? requestedLanguage;
+            if (selectedIndex >= 0 && selectedIndex < nativeList.Count)
+            {
+                requestedLanguage = nativeList[selectedIndex]?.ToString();
+            }
+            else
+            {
+                var customIndex = selectedIndex - nativeList.Count;
+                if (customIndex < 0 || customIndex >= customList.Count)
+                {
+                    log?.LogWarning(
+                        $"Same-language guard diagnostic: selected index is outside the language lists. " +
+                        $"selectedOptionIndex={selectedIndex}; nativeLanguageCount={nativeList.Count}; " +
+                        $"customLanguageCount={customList.Count}; currentLanguage={currentLanguage}.");
+                    return true;
+                }
+
+                requestedLanguage = customList[customIndex]?.ToString();
+            }
+
+            if (string.IsNullOrEmpty(requestedLanguage))
             {
                 log?.LogWarning(
-                    $"Same-language guard diagnostic: selected index is outside optionList. " +
-                    $"selectedOptionIndex={selectedIndex}; optionCount={options.Count}; " +
-                    $"currentLanguage={currentLanguage}.");
+                    $"Same-language guard diagnostic: selected language is empty. " +
+                    $"selectedOptionIndex={selectedIndex}; nativeLanguageCount={nativeList.Count}; " +
+                    $"customLanguageCount={customList.Count}; currentLanguage={currentLanguage}.");
                 return true;
             }
 
-            var requestedLanguage = options[selectedIndex]?.ToString();
             if (!string.Equals(requestedLanguage, currentLanguage.ToString(), StringComparison.OrdinalIgnoreCase))
             {
                 log?.LogInfo(
-                    $"Same-language guard diagnostic: selection differs from active language. " +
-                    $"selectedOptionIndex={selectedIndex}; requestedLanguage='{requestedLanguage}'; " +
-                    $"currentLanguage='{currentLanguage}'; optionCount={options.Count}.");
+                    $"Same-language menu selection: selectedOptionIndex={selectedIndex}; " +
+                    $"requestedLanguage='{requestedLanguage}'; currentLanguage='{currentLanguage}'.");
                 return true;
             }
 
-            log?.LogInfo($"Skipped redundant MenuLanguageSetting.UpdateLanguageSetting('{requestedLanguage}'); no language reload, font rescale or menu refresh required.");
+            log?.LogInfo(
+                $"Skipped redundant MenuLanguageSetting.UpdateLanguageSetting('{requestedLanguage}'); " +
+                "no language reload, font rescale or menu refresh required.");
             return false;
         }
         catch (Exception ex)
