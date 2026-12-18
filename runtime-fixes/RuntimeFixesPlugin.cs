@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.9";
+    public const string PluginVersion = "1.1.10";
 
     private static ManualLogSource? log;
     private static string? lastAppliedLanguage;
@@ -140,7 +140,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 
         harmony.Patch(target, prefix: new HarmonyMethod(
             typeof(RuntimeFixesPlugin).GetMethod(nameof(SkipRedundantMenuLanguageSetting), BindingFlags.NonPublic | BindingFlags.Static))
-        { priority = Priority.Last });
+        { priority = Priority.First });
 
         Logger.LogInfo($"Installed same-language menu guard on {target.DeclaringType?.FullName}.{target.Name}.");
     }
