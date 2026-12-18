@@ -530,7 +530,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
                 {
                     foreach (var character in value)
                     {
-                        if (!char.IsSurrogate(character))
+                        if (!char.IsSurrogate(character) && !char.IsControl(character))
                             characters.Add(character);
                     }
                 }
