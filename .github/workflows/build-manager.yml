@@ -41,7 +41,7 @@ jobs:
           compression-level: 0
 
       - name: Publish v1.0.0 GitHub Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish v1.0.0 from main'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0
