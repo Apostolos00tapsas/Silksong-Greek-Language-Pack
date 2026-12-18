@@ -18,11 +18,12 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.13";
+    public const string PluginVersion = "1.1.14";
 
     private static ManualLogSource? log;
     private static string? lastAppliedLanguage;
     private static bool menuLanguagePipelineReady;
+    private static int customTranslationFontBuildDepth;
     private static readonly Harmony harmony = new(PluginGuid);
     private static readonly ConditionalWeakTable<object, FontBaseline> fontBaselines = new();
     private static readonly ConditionalWeakTable<object, FontDiagnosticState> fontDiagnosticStates = new();
@@ -60,6 +61,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         PatchLanguageSwitch();
         PatchFontScaling();
         PatchTranslationJsonCache();
+        PatchCustomTranslationFontAtlas();
     }
 
     // The base game validates its saved language before CustomTranslation.Start()
@@ -407,6 +409,148 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         {
             log?.LogWarning($"Translation JSON cache failed open: {ex.GetType().Name}: {ex.Message}");
             return true;
+        }
+    }
+
+    // CustomTranslation 0.2.0 uses FontAssetBuilder.Create() with CharList=null.
+    // CustomFont 0.1.1 then asks TMP to add the entire 16-bit Unicode range even
+    // though the Greek translation only needs a small, known set of characters.
+    // Scope the optimization to CustomTranslation.Text.CreateFontFrom so the
+    // separate CustomFont plugin's own font builder is left untouched.
+    private void PatchCustomTranslationFontAtlas()
+    {
+        var textType = AccessTools.TypeByName("CustomTranslation.Text");
+        var createFont = textType is null
+            ? null
+            : AccessTools.Method(textType, "CreateFontFrom", new[] { typeof(FileInfo) });
+        var builderType = AccessTools.TypeByName("CustomFont.FontAssetBuilder");
+        var createAtlas = builderType is null
+            ? null
+            : AccessTools.Method(builderType, "Create", Type.EmptyTypes);
+
+        if (createFont is null || createAtlas is null)
+        {
+            Logger.LogWarning(
+                "Could not locate CustomTranslation.Text.CreateFontFrom or CustomFont.FontAssetBuilder.Create; " +
+                "translation font atlas character limiting was not installed.");
+            return;
+        }
+
+        harmony.Patch(createFont,
+            prefix: new HarmonyMethod(typeof(RuntimeFixesPlugin).GetMethod(
+                nameof(BeginCustomTranslationFontBuild), BindingFlags.NonPublic | BindingFlags.Static)),
+            finalizer: new HarmonyMethod(typeof(RuntimeFixesPlugin).GetMethod(
+                nameof(EndCustomTranslationFontBuild), BindingFlags.NonPublic | BindingFlags.Static)));
+
+        harmony.Patch(createAtlas, prefix: new HarmonyMethod(typeof(RuntimeFixesPlugin).GetMethod(
+            nameof(LimitCustomTranslationFontAtlas), BindingFlags.NonPublic | BindingFlags.Static)));
+
+        Logger.LogInfo("Installed translation-font atlas optimization using characters present in the active translation.");
+    }
+
+    private static void BeginCustomTranslationFontBuild()
+    {
+        customTranslationFontBuildDepth++;
+    }
+
+    private static Exception? EndCustomTranslationFontBuild(Exception? __exception)
+    {
+        if (customTranslationFontBuildDepth > 0)
+            customTranslationFontBuildDepth--;
+
+        return __exception;
+    }
+
+    private static void LimitCustomTranslationFontAtlas(object __instance)
+    {
+        if (customTranslationFontBuildDepth <= 0)
+            return;
+
+        try
+        {
+            if (ReadMember(__instance, "CharList") is not null)
+                return;
+
+            var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
+            var currentLanguage = languageType is null
+                ? null
+                : ReadMember(languageType, "_currentLanguage", isStatic: true);
+            var pluginType = AccessTools.TypeByName("CustomTranslation.CustomTranslationPlugin");
+            var reader = pluginType is null
+                ? null
+                : ReadMember(pluginType, "languageReader", isStatic: true);
+
+            if (currentLanguage is null || reader is null)
+                return;
+
+            var tryGetValue = reader.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(method => method.Name == "TryGetValue" && method.GetParameters().Length == 2);
+            if (tryGetValue is null)
+                return;
+
+            var arguments = new object?[] { currentLanguage, null };
+            if (tryGetValue.Invoke(reader, arguments) is not bool found || !found || arguments[1] is null)
+                return;
+
+            var entry = ReadMember(arguments[1]!, "entry");
+            var location = entry is null ? null : ReadMember(entry, "location");
+            var directory = location is null ? null : ReadMember(location, "FullName")?.ToString();
+            if (string.IsNullOrWhiteSpace(directory))
+                return;
+
+            var path = Path.Combine(directory, "entry.json");
+            if (!File.Exists(path))
+                return;
+
+            var lastWriteTicks = File.GetLastWriteTimeUtc(path).Ticks;
+            CachedTranslationFile cached;
+            lock (translationCacheLock)
+            {
+                if (!translationJsonCache.TryGetValue(path, out cached!) || cached.LastWriteTicks != lastWriteTicks)
+                {
+                    var parsed = JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, string>>>(
+                        File.ReadAllText(path));
+                    if (parsed is null)
+                        return;
+
+                    cached = new CachedTranslationFile(lastWriteTicks, parsed);
+                    translationJsonCache[path] = cached;
+                }
+            }
+
+            var characters = new HashSet<char>();
+            for (var c = 32; c <= 126; c++)
+                characters.Add((char)c);
+            for (var c = 160; c <= 255; c++)
+                characters.Add((char)c);
+
+            foreach (var sheet in cached.Sheets.Values)
+            {
+                foreach (var value in sheet.Values)
+                {
+                    foreach (var character in value)
+                    {
+                        if (!char.IsSurrogate(character))
+                            characters.Add(character);
+                    }
+                }
+            }
+
+            var property = __instance.GetType().GetProperty(
+                "CharList", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            if (property?.CanWrite != true || !property.PropertyType.IsAssignableFrom(characters.GetType()))
+                return;
+
+            property.SetValue(__instance, characters);
+            log?.LogInfo(
+                $"Limited CustomTranslation font atlas for '{currentLanguage}' to {characters.Count} distinct characters " +
+                $"from entry.json instead of the full Unicode range.");
+        }
+        catch (Exception ex)
+        {
+            var cause = UnwrapException(ex);
+            log?.LogWarning(
+                $"Translation-font atlas optimization failed open: {cause.GetType().Name}: {cause.Message}");
         }
     }
 
