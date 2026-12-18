@@ -18,9 +18,10 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.5";
+    public const string PluginVersion = "1.1.6";
 
     private static ManualLogSource? log;
+    private static string? lastAppliedLanguage;
     private static readonly Harmony harmony = new(PluginGuid);
     private static readonly ConditionalWeakTable<object, FontBaseline> fontBaselines = new();
     private static readonly ConditionalWeakTable<object, FontDiagnosticState> fontDiagnosticStates = new();
@@ -53,6 +54,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
     {
         log = Logger;
         PatchSavedLanguageValidation();
+        PatchAppliedLanguageTracking();
         PatchLanguageSwitch();
         PatchFontScaling();
         PatchTranslationJsonCache();
@@ -90,6 +92,37 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         }
     }
 
+    // Track the language only after CustomTranslation has completed its DoSwitch prefix.
+    // Harmony postfixes still run when another prefix skips the original method.
+    private void PatchAppliedLanguageTracking()
+    {
+        var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
+        var target = languageType?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance)
+            .FirstOrDefault(method => method.Name == "DoSwitch" && method.GetParameters().Length == 1);
+
+        if (target is null)
+        {
+            Logger.LogWarning("Could not locate Language.DoSwitch(LanguageCode); applied-language tracking was not installed.");
+            return;
+        }
+
+        harmony.Patch(target, postfix: new HarmonyMethod(
+            typeof(RuntimeFixesPlugin).GetMethod(nameof(RecordAppliedLanguage), BindingFlags.NonPublic | BindingFlags.Static))
+        { priority = Priority.Last });
+
+        Logger.LogInfo($"Installed applied-language tracking on {target.DeclaringType?.FullName}.{target.Name}.");
+    }
+
+    private static void RecordAppliedLanguage(object __0)
+    {
+        var language = __0?.ToString();
+        if (string.IsNullOrWhiteSpace(language))
+            return;
+
+        lastAppliedLanguage = language;
+        log?.LogInfo($"Recorded successfully applied language '{language}'.");
+    }
+
     private void PatchLanguageSwitch()
     {
         // CustomTranslation patches this method and performs three operations:
@@ -120,23 +153,22 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         try
         {
             var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
-            var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
             var pluginType = AccessTools.TypeByName("CustomTranslation.CustomTranslationPlugin");
             var languageReader = pluginType is null ? null : ReadMember(pluginType, "languageReader", isStatic: true);
 
             var selectedIndexValue = ReadMember(__instance, "selectedOptionIndex");
             var nativeLanguages = menuType is null ? null : ReadMember(menuType, "langs", isStatic: true) as IEnumerable;
             var customLanguages = languageReader is null ? null : ReadMember(languageReader, "LanguageList") as IEnumerable;
-            var currentLanguage = languageType is null ? null : ReadMember(languageType, "_currentLanguage", isStatic: true);
+            var appliedLanguage = lastAppliedLanguage;
 
-            if (selectedIndexValue is null || nativeLanguages is null || customLanguages is null || currentLanguage is null)
+            if (selectedIndexValue is null || nativeLanguages is null || customLanguages is null || string.IsNullOrWhiteSpace(appliedLanguage))
             {
                 log?.LogWarning(
                     $"Same-language guard diagnostic: could not read required menu state. " +
                     $"selectedOptionIndex={(selectedIndexValue is null ? "<null>" : selectedIndexValue)}; " +
                     $"nativeLanguages={(nativeLanguages is null ? "<null>" : nativeLanguages.GetType().FullName)}; " +
                     $"customLanguages={(customLanguages is null ? "<null>" : customLanguages.GetType().FullName)}; " +
-                    $"currentLanguage={(currentLanguage is null ? "<null>" : currentLanguage)}.");
+                    $"lastAppliedLanguage={(appliedLanguage ?? "<null>")}.");
                 return true;
             }
 
@@ -157,7 +189,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
                     log?.LogWarning(
                         $"Same-language guard diagnostic: selected index is outside the language lists. " +
                         $"selectedOptionIndex={selectedIndex}; nativeLanguageCount={nativeList.Count}; " +
-                        $"customLanguageCount={customList.Count}; currentLanguage={currentLanguage}.");
+                        $"customLanguageCount={customList.Count}; lastAppliedLanguage={appliedLanguage}.");
                     return true;
                 }
 
@@ -169,15 +201,15 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
                 log?.LogWarning(
                     $"Same-language guard diagnostic: selected language is empty. " +
                     $"selectedOptionIndex={selectedIndex}; nativeLanguageCount={nativeList.Count}; " +
-                    $"customLanguageCount={customList.Count}; currentLanguage={currentLanguage}.");
+                    $"customLanguageCount={customList.Count}; lastAppliedLanguage={appliedLanguage}.");
                 return true;
             }
 
-            if (!string.Equals(requestedLanguage, currentLanguage.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(requestedLanguage, appliedLanguage, StringComparison.OrdinalIgnoreCase))
             {
                 log?.LogInfo(
-                    $"Same-language menu selection: selectedOptionIndex={selectedIndex}; " +
-                    $"requestedLanguage='{requestedLanguage}'; currentLanguage='{currentLanguage}'.");
+                    $"Different-language menu selection: selectedOptionIndex={selectedIndex}; " +
+                    $"requestedLanguage='{requestedLanguage}'; lastAppliedLanguage='{appliedLanguage}'.");
                 return true;
             }
 
