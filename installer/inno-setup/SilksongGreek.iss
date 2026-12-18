@@ -3,7 +3,7 @@
 ; No Hollow Knight game binaries are bundled.
 
 #define AppName "Silksong Greek Language Pack"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define GameExe "Hollow Knight Silksong.exe"
 
 [Setup]
