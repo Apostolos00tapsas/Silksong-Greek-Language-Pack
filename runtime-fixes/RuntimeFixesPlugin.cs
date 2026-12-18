@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.10";
+    public const string PluginVersion = "1.1.11";
 
     private static ManualLogSource? log;
     private static string? lastAppliedLanguage;
@@ -152,6 +152,11 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
     {
         try
         {
+            var entryIndex = ReadMember(__instance, "selectedOptionIndex");
+            log?.LogInfo(
+                $"Same-language guard entered: selectedOptionIndex={(entryIndex is null ? "<null>" : entryIndex)}; " +
+                $"lastAppliedLanguage={(lastAppliedLanguage ?? "<null>")}.");
+
             var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
             var pluginType = AccessTools.TypeByName("CustomTranslation.CustomTranslationPlugin");
             var languageReader = pluginType is null ? null : ReadMember(pluginType, "languageReader", isStatic: true);
@@ -195,6 +200,11 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 
                 requestedLanguage = customList[customIndex]?.ToString();
             }
+
+            log?.LogInfo(
+                $"Same-language guard resolved selection: selectedOptionIndex={selectedIndex}; " +
+                $"nativeLanguageCount={nativeList.Count}; customLanguageCount={customList.Count}; " +
+                $"requestedLanguage='{requestedLanguage ?? "<null>"}'; lastAppliedLanguage='{appliedLanguage}'.");
 
             if (string.IsNullOrEmpty(requestedLanguage))
             {
