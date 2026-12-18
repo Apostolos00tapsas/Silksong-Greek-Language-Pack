@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.6";
+    public const string PluginVersion = "1.1.7";
 
     private static ManualLogSource? log;
     private static string? lastAppliedLanguage;
@@ -56,6 +56,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         PatchSavedLanguageValidation();
         PatchAppliedLanguageTracking();
         PatchLanguageSwitch();
+        PatchMenuLanguageIndexSynchronization();
         PatchFontScaling();
         PatchTranslationJsonCache();
     }
@@ -143,6 +144,72 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         { priority = Priority.First });
 
         Logger.LogInfo($"Installed same-language menu guard on {target.DeclaringType?.FullName}.{target.Name}.");
+    }
+
+    // CustomTranslation refreshes the native language index before it appends custom
+    // language options to optionList. Its own RefreshCurrentIndex postfix can therefore
+    // run too early and leave selectedOptionIndex at DE (0) even while EL is active.
+    // UpdateText runs after the option list has been rebuilt, so synchronize the index
+    // immediately before the menu renders its selected label.
+    private void PatchMenuLanguageIndexSynchronization()
+    {
+        var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
+        var target = menuType is null ? null : AccessTools.Method(menuType, "UpdateText", Type.EmptyTypes);
+
+        if (target is null)
+        {
+            Logger.LogWarning("Could not locate MenuLanguageSetting.UpdateText; custom-language menu index synchronization was not installed.");
+            return;
+        }
+
+        harmony.Patch(target, prefix: new HarmonyMethod(
+            typeof(RuntimeFixesPlugin).GetMethod(nameof(SynchronizeCustomLanguageMenuIndex), BindingFlags.NonPublic | BindingFlags.Static))
+        { priority = Priority.First });
+
+        Logger.LogInfo($"Installed custom-language menu index synchronization on {target.DeclaringType?.FullName}.{target.Name}.");
+    }
+
+    private static void SynchronizeCustomLanguageMenuIndex(object __instance)
+    {
+        try
+        {
+            var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
+            var currentLanguage = languageType is null
+                ? null
+                : ReadMember(languageType, "_currentLanguage", isStatic: true)?.ToString();
+            var optionList = ReadMember(__instance, "optionList") as IEnumerable;
+            if (string.IsNullOrWhiteSpace(currentLanguage) || optionList is null)
+                return;
+
+            var pluginType = AccessTools.TypeByName("CustomTranslation.CustomTranslationPlugin");
+            var reader = pluginType is null ? null : ReadMember(pluginType, "languageReader", isStatic: true);
+            var customLanguages = reader is null ? null : ReadMember(reader, "LanguageList") as IEnumerable;
+            if (customLanguages is null ||
+                !customLanguages.Cast<object?>().Any(language =>
+                    string.Equals(language?.ToString(), currentLanguage, StringComparison.OrdinalIgnoreCase)))
+                return;
+
+            var options = optionList.Cast<object?>().Select(option => option?.ToString()).ToList();
+            var index = options.FindIndex(option =>
+                string.Equals(option, currentLanguage, StringComparison.OrdinalIgnoreCase));
+            if (index < 0)
+                return;
+
+            var selectedIndexValue = ReadMember(__instance, "selectedOptionIndex");
+            var selectedIndex = selectedIndexValue is null ? -1 : Convert.ToInt32(selectedIndexValue);
+            if (selectedIndex == index)
+                return;
+
+            WriteMember(__instance, "selectedOptionIndex", index);
+            log?.LogInfo(
+                $"Synchronized custom-language menu index: language='{currentLanguage}'; " +
+                $"previousIndex={selectedIndex}; selectedOptionIndex={index}.");
+        }
+        catch (Exception ex)
+        {
+            var cause = UnwrapException(ex);
+            log?.LogWarning($"Custom-language menu index synchronization failed open: {cause.GetType().Name}: {cause.Message}");
+        }
     }
 
     // Mirror CustomTranslation's own index mapping exactly: native options come from
