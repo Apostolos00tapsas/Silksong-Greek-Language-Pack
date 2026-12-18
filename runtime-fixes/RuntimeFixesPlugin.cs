@@ -56,6 +56,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         log = Logger;
         PatchSavedLanguageValidation();
         PatchAppliedLanguageTracking();
+        PatchCurrentLanguageIndex();
         PatchLanguageSwitch();
         PatchFontScaling();
         PatchTranslationJsonCache();
@@ -150,6 +151,69 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         Logger.LogInfo($"Installed same-language menu guard and first-menu-apply tracking on {target.DeclaringType?.FullName}.{target.Name}.");
     }
 
+
+    // Reinforce CustomTranslation's custom-language index mapping at the explicit
+    // refresh point. The mapping is identical and idempotent; it does not interfere
+    // with native-language selections or subsequent language changes.
+    private void PatchCurrentLanguageIndex()
+    {
+        var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
+        var target = menuType is null ? null : AccessTools.Method(menuType, "RefreshCurrentIndex", Type.EmptyTypes);
+
+        if (target is null)
+        {
+            Logger.LogWarning("Could not locate MenuLanguageSetting.RefreshCurrentIndex; custom-language menu index synchronization was not installed.");
+            return;
+        }
+
+        harmony.Patch(target, postfix: new HarmonyMethod(
+            typeof(RuntimeFixesPlugin).GetMethod(nameof(SynchronizeCurrentLanguageIndex), BindingFlags.NonPublic | BindingFlags.Static))
+        { priority = Priority.First });
+
+        Logger.LogInfo($"Installed custom-language index synchronization on {target.DeclaringType?.FullName}.{target.Name}.");
+    }
+
+    private static void SynchronizeCurrentLanguageIndex(object __instance)
+    {
+        try
+        {
+            var languageType = AccessTools.TypeByName("TeamCherry.Localization.Language");
+            var pluginType = AccessTools.TypeByName("CustomTranslation.CustomTranslationPlugin");
+            var languageReader = pluginType is null ? null : ReadMember(pluginType, "languageReader", isStatic: true);
+            var customLanguages = languageReader is null ? null : ReadMember(languageReader, "LanguageList") as IEnumerable;
+            var menuType = AccessTools.TypeByName("UnityEngine.UI.MenuLanguageSetting");
+            var nativeLanguages = menuType is null ? null : ReadMember(menuType, "langs", isStatic: true) as IEnumerable;
+            var activeLanguage = languageType is null
+                ? lastAppliedLanguage
+                : ReadMember(languageType, "_currentLanguage", isStatic: true)?.ToString() ?? lastAppliedLanguage;
+
+            if (string.IsNullOrWhiteSpace(activeLanguage) || customLanguages is null || nativeLanguages is null)
+                return;
+
+            var nativeList = nativeLanguages.Cast<object?>().ToList();
+            var customList = customLanguages.Cast<object?>().ToList();
+            var customIndex = customList.FindIndex(language =>
+                string.Equals(language?.ToString(), activeLanguage, StringComparison.OrdinalIgnoreCase));
+            if (customIndex < 0)
+                return;
+
+            var targetIndex = nativeList.Count + customIndex;
+            var previousValue = ReadMember(__instance, "selectedOptionIndex");
+            var previousIndex = previousValue is null ? -1 : Convert.ToInt32(previousValue);
+            if (previousIndex == targetIndex)
+                return;
+
+            WriteMember(__instance, "selectedOptionIndex", targetIndex);
+            log?.LogInfo(
+                $"Synchronized custom-language menu index: language='{activeLanguage}'; " +
+                $"previousIndex={previousIndex}; selectedOptionIndex={targetIndex}.");
+        }
+        catch (Exception ex)
+        {
+            var cause = UnwrapException(ex);
+            log?.LogWarning($"Custom-language menu index synchronization failed open: {cause.GetType().Name}: {cause.Message}");
+        }
+    }
 
     // The startup DoSwitch restores EL before the game has fully applied the custom
     // language to all UI/font objects. Permit the first menu selection to run through
