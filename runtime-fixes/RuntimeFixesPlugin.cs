@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.14";
+    public const string PluginVersion = "1.1.15";
 
     private static ManualLogSource? log;
     private static string? lastAppliedLanguage;
@@ -60,8 +60,8 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
         PatchCurrentLanguageIndex();
         PatchLanguageSwitch();
         PatchFontScaling();
-        PatchTranslationJsonCache();
-        PatchCustomTranslationFontAtlas();
+        // The translation JSON and font-atlas optimizations are intentionally disabled.
+        // Their runtime behavior must be validated independently before being re-enabled.
     }
 
     // The base game validates its saved language before CustomTranslation.Start()
