@@ -2,22 +2,22 @@
 
 Greek localization for **Hollow Knight: Silksong**, distributed with a Windows installer and desktop manager.
 
-## Version 1.0.0
+## Version 1.0.1
 
-The v1.0.0 build includes the Greek language payload, pinned runtime dependencies, transactional deployment/restore logic, and the redesigned Pharloom-inspired Windows Manager.
+The v1.0.1 build includes the Greek language payload, pinned runtime dependencies, transactional deployment/restore logic, and the redesigned Pharloom-inspired Windows Manager.
 
-- **Installer:** `Silksong-Greek-Setup-1.0.0.exe`
+- **Installer:** `Silksong-Greek-Setup-1.0.1.exe`
 - **Desktop manager:** `Silksong-Greek-Manager.exe`
 - **Platform:** Windows x64
 - **Build:** Windows CI validates dependency resolution, payload staging, installer compilation, and manager compilation.
 
 ## Validation status
 
-- [x] Windows installer and manager build completed successfully.
-- [x] Deployment validation covers install, backup, rollback, and uninstall/restore.
-- [x] Real dependency resolution and translation/font staging completed.
-- [x] The desktop manager's install and uninstall flows were tested on the developer's Windows machine.
-- [ ] Reinstall flow and launch against the current public game build still require final real-game validation.
+- [x] PR #7 clean-install build tested in-game; the previous multi-minute loading screens are no longer present.
+- [x] Main menu and NPC dialogue loading verified after removing all custom Runtime Fixes workarounds.
+- [x] Windows installer and manager build completed successfully in CI.
+- [x] Dependency resolution and translation/font staging validated.
+- [ ] Language switching, glyph rendering, manager upgrade/reinstall, and full uninstall/restore still require broader final checks.
 
 The successful CI build is not a substitute for testing the clean-install loader and launching the game on a separate Windows/Steam installation. See [project status](docs/PROJECT-STATUS.md), [compatibility](docs/COMPATIBILITY.md), and [installation design](docs/INSTALLATION.md).
 
