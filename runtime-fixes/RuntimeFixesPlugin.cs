@@ -18,7 +18,7 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
 {
     public const string PluginGuid = "io.github.apostolos00tapsas.silksonggreek.runtimefixes";
     public const string PluginName = "Silksong Greek Runtime Fixes";
-    public const string PluginVersion = "1.1.3";
+    public const string PluginVersion = "1.1.4";
 
     private static ManualLogSource? log;
     private static readonly Harmony harmony = new(PluginGuid);
@@ -52,9 +52,42 @@ public sealed class RuntimeFixesPlugin : BaseUnityPlugin
     private void Awake()
     {
         log = Logger;
+        PatchSavedLanguageValidation();
         PatchLanguageSwitch();
         PatchFontScaling();
         PatchTranslationJsonCache();
+    }
+
+    // The base game validates its saved language before CustomTranslation.Start()
+    // can register custom languages such as EL. Present EN only to this one early
+    // validation call; CustomTranslation subsequently restores the saved EL language.
+    private void PatchSavedLanguageValidation()
+    {
+        var settingsType = AccessTools.TypeByName("LocalizationProjectSettings");
+        var target = settingsType is null
+            ? null
+            : AccessTools.Method(settingsType, "TryGetSavedLanguageCode", new[] { typeof(string).MakeByRefType() });
+
+        if (target is null)
+        {
+            Logger.LogWarning("Could not locate LocalizationProjectSettings.TryGetSavedLanguageCode; early custom-language validation workaround was not installed.");
+            return;
+        }
+
+        harmony.Patch(target, postfix: new HarmonyMethod(
+            typeof(RuntimeFixesPlugin).GetMethod(nameof(AllowCustomSavedLanguage), BindingFlags.NonPublic | BindingFlags.Static))
+        { priority = Priority.Last });
+
+        Logger.LogInfo("Installed early custom-language saved-setting compatibility for EL.");
+    }
+
+    private static void AllowCustomSavedLanguage(ref string languageCode, ref bool __result)
+    {
+        if (__result && string.Equals(languageCode, "EL", StringComparison.OrdinalIgnoreCase))
+        {
+            languageCode = "EN";
+            log?.LogInfo("Passed EN to the game initial saved-language validation; CustomTranslation will restore the saved EL language after registering custom languages.");
+        }
     }
 
     private void PatchLanguageSwitch()
