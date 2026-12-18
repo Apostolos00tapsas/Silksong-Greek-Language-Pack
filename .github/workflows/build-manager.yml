@@ -11,8 +11,6 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    permissions:
-      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,25 +37,3 @@ jobs:
             dist/Silksong-Greek-Setup-1.0.0.exe
           if-no-files-found: error
           compression-level: 0
-
-      - name: Publish v1.0.0 GitHub Release
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.0
-          target_commitish: main
-          name: Silksong Greek Language Pack v1.0.0
-          body: |
-            First public release of the Silksong Greek Language Pack.
-
-            Download: Silksong-Greek-Setup-1.0.0.exe
-
-            The installer includes the required BepInEx plugins, Greek translation files, and Silksong Greek Runtime Fixes 1.1.14.
-
-            The desktop manager is provided as an additional download.
-          files: |
-            dist/Silksong-Greek-Setup-1.0.0.exe
-            dist/Silksong-Greek-Manager.exe
-          fail_on_unmatched_files: true
-          draft: false
-          prerelease: false
