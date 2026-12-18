@@ -1,6 +1,6 @@
 # Project status
 
-## Version 1.0.0 implementation
+## Version 1.0.1 implementation
 
 - [x] Greek translation and font payload integrated.
 - [x] Pinned Thunderstore dependencies resolved and staged.
@@ -12,13 +12,14 @@
 - [x] Manager install and uninstall tested on the developer's Windows machine.
 - [x] Third-party license notices included.
 
-## Remaining real-game validation
+## Real-game validation
 
-- [ ] Test a clean install using the bundled BepInEx 5.4.23.4 loader against the current public game build.
-- [ ] Verify first launch, Greek language persistence, and font rendering on a clean Windows/Steam installation.
+- [x] Clean install of the PR #7 baseline tested against the current game build.
+- [x] Main menu and NPC dialogue loading tested; the previously observed multi-minute loading screens are no longer present.
+- [ ] Verify language switching, Greek language persistence, and glyph rendering across a longer play session.
 - [ ] Verify manager reinstall and installer upgrade paths.
 - [ ] Confirm uninstall restores all pre-existing files and settings after a full game session.
 
 ## Release policy
 
-The v1.0.0 source and Windows applications build successfully, and the manager's install/uninstall path has been exercised on the developer's machine. Do not describe clean-install compatibility or full in-game validation as complete until the remaining checks above pass.
+The v1.0.1 baseline removes the custom Runtime Fixes plugin and has passed a clean-install in-game check for main-menu and NPC-dialogue loading. Do not describe the remaining language-switching, upgrade, or uninstall checks as complete until they are tested.
