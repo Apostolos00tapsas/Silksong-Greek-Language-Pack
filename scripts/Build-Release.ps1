@@ -14,13 +14,25 @@ New-Item -ItemType Directory -Force -Path $buildRoot,$metadataRoot | Out-Null
 & (Join-Path $PSScriptRoot "Prepare-Release.ps1") -RepositoryRoot $repoRoot -OutputDirectory $payloadRoot
 & (Join-Path $PSScriptRoot "Stage-ResolvedPackages.ps1") -PackageDirectory $packageRoot -PayloadDirectory $payloadRoot
 
+# Build the small compatibility plugin against the pinned Silksong game libraries.
+$runtimeFixProject = Join-Path $repoRoot "runtime-fixes\SilksongGreek.RuntimeFixes.csproj"
+$runtimeFixOutput = Join-Path $buildRoot "runtime-fixes"
+& dotnet build $runtimeFixProject --configuration Release --output $runtimeFixOutput
+if ($LASTEXITCODE -ne 0) { throw "Runtime fixes plugin compilation failed with exit code $LASTEXITCODE." }
+$runtimeFixDll = Join-Path $runtimeFixOutput "SilksongGreek.RuntimeFixes.dll"
+if (-not (Test-Path -LiteralPath $runtimeFixDll -PathType Leaf)) { throw "Runtime fixes plugin DLL was not produced." }
+$runtimeFixTarget = Join-Path $payloadRoot "BepInEx\plugins\SilksongGreek.RuntimeFixes"
+New-Item -ItemType Directory -Force -Path $runtimeFixTarget | Out-Null
+Copy-Item -LiteralPath $runtimeFixDll -Destination $runtimeFixTarget -Force
+
 $requiredPluginDlls = @(
     "CustomTranslation.dll",
     "CustomFont.dll",
     "Silksong.I18N.dll",
     "Silksong.ModMenu.dll",
     "Silksong.DataManager.dll",
-    "UnityHelper.dll"
+    "UnityHelper.dll",
+    "SilksongGreek.RuntimeFixes.dll"
 )
 $allPluginDlls = @(Get-ChildItem -LiteralPath (Join-Path $payloadRoot "BepInEx\plugins") -Filter "*.dll" -File -Recurse -ErrorAction SilentlyContinue)
 foreach ($requiredDll in $requiredPluginDlls) {
